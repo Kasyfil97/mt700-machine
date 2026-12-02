@@ -63,6 +63,7 @@ class ServiceError(Exception):
         status: int | None = None,
         title: str | None = None,
         extra: Mapping[str, Any] | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         if code is not None:
             self.code = code
@@ -72,6 +73,8 @@ class ServiceError(Exception):
             self.title = title
         self.detail = detail
         self.extra: dict[str, Any] = dict(extra or {})
+        #: Header respons tambahan (mis. ``WWW-Authenticate``); nilainya harus buatan developer.
+        self.headers: dict[str, str] = dict(headers or {})
         super().__init__(detail or self.title)
 
 
@@ -88,17 +91,16 @@ def trace_id_for(request: Request) -> str:
     return trace_id
 
 
-def problem_response(
-    request: Request,
+def problem_body(
     *,
+    trace_id: str,
     status: int,
     code: str,
     title: str,
     detail: str | None = None,
     extra: Mapping[str, Any] | None = None,
-    headers: Mapping[str, str] | None = None,
-) -> JSONResponse:
-    trace_id = trace_id_for(request)
+) -> dict[str, Any]:
+    """Isi dokumen problem+json (dipakai juga untuk ``stage2_error`` di alur gabungan)."""
     body: dict[str, Any] = {
         "type": PROBLEM_TYPE_PREFIX + code,
         "title": title,
@@ -110,6 +112,27 @@ def problem_response(
         body["detail"] = detail
     for key, value in (extra or {}).items():
         body.setdefault(key, value)
+    return body
+
+
+def service_error_body(exc: ServiceError, trace_id: str) -> dict[str, Any]:
+    return problem_body(
+        trace_id=trace_id, status=exc.status, code=exc.code, title=exc.title, detail=exc.detail, extra=exc.extra
+    )
+
+
+def problem_response(
+    request: Request,
+    *,
+    status: int,
+    code: str,
+    title: str,
+    detail: str | None = None,
+    extra: Mapping[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    trace_id = trace_id_for(request)
+    body = problem_body(trace_id=trace_id, status=status, code=code, title=title, detail=detail, extra=extra)
     all_headers = {TRACE_HEADER: trace_id, **(headers or {})}
     return JSONResponse(body, status_code=status, media_type=PROBLEM_MEDIA_TYPE, headers=all_headers)
 
@@ -133,7 +156,13 @@ def safe_loc(loc: tuple[Any, ...] | list[Any]) -> list[str | int]:
 async def _service_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ServiceError)
     return problem_response(
-        request, status=exc.status, code=exc.code, title=exc.title, detail=exc.detail, extra=exc.extra
+        request,
+        status=exc.status,
+        code=exc.code,
+        title=exc.title,
+        detail=exc.detail,
+        extra=exc.extra,
+        headers=getattr(exc, "headers", None),
     )
 
 

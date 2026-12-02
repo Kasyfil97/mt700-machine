@@ -41,3 +41,28 @@ def sample_messages() -> Iterator[dict[str, tuple[ParsedMessage, ...]]]:
             extracted = extract_pdf_sync(path.read_bytes(), settings, pool=pool)
             result[sample_id] = parse_messages(parse_layout(extracted.pages).messages)
     yield result
+
+
+# --- fixture API (U12) ---------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def api_pool() -> Iterator[PdfWorkerPool]:
+    """Satu pool worker PDF untuk semua test API (start worker spawn mahal di Windows)."""
+    with PdfWorkerPool(memory_limit_mb=512, timeout_seconds=60, max_workers=2) as pool:
+        yield pool
+
+
+@pytest.fixture(scope="session")
+def repo_registry():
+    from lc_service.kb import KBRegistry
+    from tests.integration.api_support import repo_kb_dir
+
+    return KBRegistry(repo_kb_dir())
+
+
+@pytest.fixture
+def make_app(api_pool: PdfWorkerPool, repo_registry):
+    from tests.integration.api_support import ApiFactory, StubJwks
+
+    return ApiFactory(pool=api_pool, registry=repo_registry, jwks=StubJwks())
