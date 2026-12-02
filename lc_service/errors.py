@@ -114,7 +114,7 @@ def problem_response(
     return JSONResponse(body, status_code=status, media_type=PROBLEM_MEDIA_TYPE, headers=all_headers)
 
 
-def _safe_loc(loc: tuple[Any, ...] | list[Any]) -> list[str | int]:
+def safe_loc(loc: tuple[Any, ...] | list[Any]) -> list[str | int]:
     """Lokasi error validasi, dengan bagian yang tidak berbentuk identifier disamarkan.
 
     Nama key bisa berasal dari input pemanggil, sehingga hanya bentuk aman yang dibiarkan.
@@ -139,7 +139,7 @@ async def _service_error_handler(request: Request, exc: Exception) -> JSONRespon
 
 async def _validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
-    errors = [{"loc": _safe_loc(err.get("loc", ())), "type": str(err.get("type", "unknown"))} for err in exc.errors()]
+    errors = [{"loc": safe_loc(err.get("loc", ())), "type": str(err.get("type", "unknown"))} for err in exc.errors()]
     return problem_response(
         request,
         status=422,
