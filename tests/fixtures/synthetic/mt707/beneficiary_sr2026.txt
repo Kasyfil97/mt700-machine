@@ -1,0 +1,25 @@
+Message type: MT707
+27: Sequence of Total
+1/1
+20: Sender's Reference
+SYNAMD0001
+21: Receiver's Reference
+NONREF
+23: Issuing Bank's Reference
+SYNLC0001
+31C: Date of Issue
+260910
+26E: Number of Amendment
+1
+30: Date of Amendment
+261001
+22A: Purpose of Message
+ISSU
+59N: Beneficiary Name
+PT CONTOH EKSPOR BARU
+59S: Beneficiary Address
+JALAN BARU NO. 2
+59T: Beneficiary Town/City/State
+KOTA BARU
+59R: Beneficiary Country
+ID
