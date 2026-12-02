@@ -1,0 +1,7 @@
+synonyms:
+  - document_type: INVOICE
+    titles: [COMMERCIAL INVOICE, SIGNED COMMERCIAL INVOICE, INVOICE]
+  - document_type: BILL_OF_LADING
+    titles: [BILL OF LADING, FULL SET OF CLEAN ON BOARD OCEAN BILLS OF LADING, B/L]
+  - document_type: CERTIFICATE_OF_ORIGIN
+    titles: [CERTIFICATE OF ORIGIN, COO]

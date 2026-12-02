@@ -1,0 +1,6 @@
+document_types:
+  - {code: INVOICE, name: Commercial Invoice, supported: true}
+  - {code: BILL_OF_LADING, name: Bill of Lading, supported: true}
+  - {code: CERTIFICATE_OF_ORIGIN, name: Certificate of Origin, supported: true}
+  - {code: BL_CHARTER_PARTY, name: Charter Party Bill of Lading, supported: false}
+  - {code: PACKING_LIST, name: Packing List, supported: false}

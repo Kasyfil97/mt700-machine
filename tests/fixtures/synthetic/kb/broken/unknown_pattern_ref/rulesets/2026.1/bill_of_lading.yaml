@@ -1,0 +1,11 @@
+document_type: BILL_OF_LADING
+items:
+  - id: BL-SHIPPER
+    item: Shipper
+    mandatory: true
+    check_type: kesesuaian_pihak
+    rule_text:
+      tidak_disebut: Shipper boleh pihak selain beneficiary.
+      disebut: Shipper sesuai yang disebut di LC.
+    disebut_khusus_patterns: [hand_signed]
+    disusun_manual: true

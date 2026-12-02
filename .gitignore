@@ -1,3 +1,16 @@
 documents/
 .env
 bedrock_session.py
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Golden sampel asli berisi data nasabah; jangan di-commit.
+tests/golden/samples/
+tests/**/__snapshots__/

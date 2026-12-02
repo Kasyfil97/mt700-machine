@@ -1,0 +1,5 @@
+synonyms:
+  - document_type: INVOICE
+    titles: [COMMERCIAL INVOICE]
+  - document_type: BILL_OF_LADING
+    titles: [BILL OF LADING]

@@ -1,0 +1,10 @@
+# Rule set draf tanpa batas bawah tanggal (sintetis).
+version: "2026.1"
+status: draft
+valid_from: null
+valid_to: null
+approver: null
+applicable_rules:
+  - UCP LATEST VERSION
+  - UCPURR LATEST VERSION
+description: Rule set sintetis untuk test.

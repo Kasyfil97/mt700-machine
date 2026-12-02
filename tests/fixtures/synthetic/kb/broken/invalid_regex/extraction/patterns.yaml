@@ -1,0 +1,3 @@
+semua_dokumen:
+  - id: all_documents
+    regex: 'ALL (DOCUMENTS'
