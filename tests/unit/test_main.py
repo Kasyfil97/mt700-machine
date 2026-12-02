@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lc_service.config import Settings
-from lc_service.kb import KBLoadError, KBRegistry
+from lc_service.kb import KBLoadError, KBRegistry, load_kb
 from lc_service.main import create_app
 from tests.conftest import BROKEN_KB_DIR, VALID_KB_DIR
 
@@ -46,6 +46,25 @@ def test_startup_fails_with_invalid_kb(make_settings: Callable[..., Settings], t
     with pytest.raises(KBLoadError):
         with TestClient(app):
             pass
+
+
+def test_default_kb_dir_is_repo_knowledge_base(
+    local_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tanpa LC_KB_DIR, aplikasi memuat ``knowledge_base`` (relatif terhadap cwd) dan start."""
+    repo_root = Path(__file__).resolve().parents[2]
+    monkeypatch.chdir(repo_root)
+    env = {k: v for k, v in local_env.items() if k != "LC_KB_DIR"}
+    settings = Settings.from_env(env)
+    assert settings.kb_dir == Path("knowledge_base")
+    with TestClient(create_app(settings)) as c:
+        registry = c.app.state.kb_registry  # type: ignore[attr-defined]
+        assert registry.root == Path("knowledge_base")
+        resp = c.get("/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["kb"]["content_sha256"] == load_kb(repo_root / "knowledge_base").content_sha256
+    assert {"version": "2026.1", "status": "draft"} in body["kb"]["rule_sets"]
 
 
 def test_startup_fails_with_missing_kb(make_settings: Callable[..., Settings], tmp_path: Path) -> None:

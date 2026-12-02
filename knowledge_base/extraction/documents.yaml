@@ -1,0 +1,24 @@
+# Katalog jenis dokumen 46A.
+#
+# supported: true   punya rule set (JSON requirement dibuat per instance dokumen).
+# supported: false  dikenali tetapi belum dipetakan; klausulnya masuk daftar tidak didukung.
+#
+# Charter party B/L (UCP 600 art. 22) sengaja dipisah dari B/L biasa (art. 20). Klausul B/L
+# yang memuat "CHARTER PARTY" diarahkan ke BL_CHARTER_PARTY lewat pola tidak_didukung di
+# patterns.yaml, bukan lewat sinonim judul.
+document_types:
+  - {code: INVOICE, name: Commercial Invoice, supported: true}
+  - {code: BILL_OF_LADING, name: Bill of Lading, supported: true}
+  - {code: CERTIFICATE_OF_ORIGIN, name: Certificate of Origin, supported: true}
+  - {code: BL_CHARTER_PARTY, name: Charter Party Bill of Lading, supported: false}
+  - {code: PACKING_LIST, name: Packing List / Weight Memo, supported: false}
+  - {code: INSURANCE_DOCUMENT, name: Insurance Policy / Certificate, supported: false}
+  - {code: PHYTOSANITARY_CERTIFICATE, name: Phytosanitary Certificate, supported: false}
+  - {code: FUMIGATION_CERTIFICATE, name: Fumigation Certificate, supported: false}
+  - {code: ISPM15_CERTIFICATE, name: ISPM No. 15 Certificate, supported: false}
+  - {code: HEALTH_CERTIFICATE, name: Health Certificate, supported: false}
+  - {code: QUALITY_CERTIFICATE, name: Certificate of Quality / Analysis, supported: false}
+  - {code: WEIGHT_CERTIFICATE, name: Certificate of Weight / Quantity, supported: false}
+  - {code: DRAFT_SURVEY_REPORT, name: Draft Survey Report, supported: false}
+  - {code: INSPECTION_REPORT, name: Inspection Report, supported: false}
+  - {code: BENEFICIARY_CERTIFICATE, name: Beneficiary's Certificate, supported: false}

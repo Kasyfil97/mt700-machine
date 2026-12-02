@@ -1,0 +1,142 @@
+# Rule set 2026.1 — Certificate of Origin
+#
+# Disusun dari sheet "Rules" spreadsheet Mapping Rules BRI (judul "Certificate of Origin", baris 73).
+# Draf awal dibuat dengan scripts/draft_mapping_from_xlsx.py lalu dikurasi manual.
+#
+# Arti field:
+#   rule_text.tidak_disebut  kolom "Not specifically mentioned in LC"
+#   rule_text.disebut        kolom "Specifically mentioned in LC"
+#   reject_condition         kolom "To be rejected"
+#   source_tags              tag MT700 sumber nilai (kolom "Field in LC" tanpa awalan F)
+#   disebut_khusus_patterns  pola di extraction/patterns.yaml (kategori disebut_khusus) yang,
+#                            jika cocok di klausul 46A dokumen ini atau klausul 47A yang berlaku
+#                            untuknya, memilih teks "disebut"
+#   source_row               baris sumber di sheet "Rules"
+#   disusun_manual: true     sitasi pasal dan/atau tag disusun manual sebagai draf; wajib
+#                            direview trade ops sebelum rule set berstatus approved
+#
+# Jika salah satu kolom aturan kosong di spreadsheet, teksnya disalin dari kolom lain
+# (aturan umum berlaku untuk kedua kasus) atau disusun manual; keduanya dicatat di komentar item.
+
+document_type: CERTIFICATE_OF_ORIGIN
+items:
+  - id: COO-TITLE
+    # Rules!73
+    item: "Title"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: judul_dokumen
+    rule_text:
+      tidak_disebut: "Tidak ditentukan, selama isi dari dokumen menunjukkan barang sesuai dengan yang tercantum dalam invoice dan menyatakan asal/origin dari barang tersebut"
+      disebut: "Apabila secara spesifik diminta dalam bentuk GSP Form A, maka harus dipenuhi dengan dokumen GSP Form A"
+    disebut_khusus_patterns: [form_coo_spesifik]
+    citation: "ISBP 745 L1, L2"
+    source_row: {sheet: Rules, row: 73}
+    disusun_manual: true
+  - id: COO-ISSUER
+    # Rules!74 (lanjutan baris 75, 76)
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; penerbit CoO disebut di klausul 46A/47A
+    item: "Issuer"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: penerbit
+    rule_text:
+      tidak_disebut: "Pihak mana pun bisa"
+      disebut: |-
+        Sesuai dengan yang tercantum dalam LC
+        i. Apabila disyaratkan dokumen diterbitkan oleh beneficiary/ exporter/ manufacturer, maka dokumen yang issued by Chamber of Commerce atau sejenisnya (Chamber of Industry, Association of Industry, Economic Chamber, Customs Authorities dan Department of Trade) dapat diterima selama dokumen menunjukkan informasi beneficiary/ exporter/ manufacturer
+        ii. Apabila disyaratkan dokumen diterbitkan oleh Chamber of Commerce maka dokumen diperbolehkah diterbitkan dari Chamber of Industry, Association of Industry, Economic Chamber, Customs Authorities dan Department of Trade atau sejenisnya
+    disebut_khusus_patterns: [penerbit_disebut]
+    citation: "ISBP 745 L3; UCP 600 art. 14(f)"
+    source_row: {sheet: Rules, row: 74}
+    disusun_manual: true
+  - id: COO-GOODS-DESCRIPTION
+    # Rules!77
+    item: "Description of Goods/ Services/ Performance"
+    source_tags: ["45A"]
+    mandatory: true
+    check_type: deskripsi_barang
+    rule_text:
+      tidak_disebut: "Sesuai dengan isi LC maupun dokumen lain yang dirujuk dalam certificate of origin namun tidak perlu mirror image"
+      disebut: "Sesuai dengan isi LC maupun dokumen lain yang dirujuk dalam certificate of origin namun tidak perlu mirror image"
+    citation: "UCP 600 art. 14(e); ISBP 745 L4"
+    source_row: {sheet: Rules, row: 77}
+    disusun_manual: true
+  - id: COO-CONSIGNEE
+    # Rules!78
+    item: "Consignee"
+    source_tags: ["50", "46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika CoO menampilkan consignee atau LC mensyaratkannya."
+    check_type: consignee
+    rule_text:
+      tidak_disebut: |-
+        Apabila ditampilkan, tidak boleh bertentangan dengan informasi consignee dalam dokumen transport
+        Apabila dalam LC disyaratkan dokumen transport diterbitkan "to order", "to the order of shipper", "to order of issuing bank", "to order of nominated bank (or negotiating bank)" atau "consigned to issuing bank" maka dapat menjukkan consignee sebagai entitas apapun yang disebutkan namanya dalam LC kecuali beneficiary
+      disebut: |-
+        Sesuai dengan tercantum dalam LC
+        Tidak boleh bertentangan dengan informasi consignee dalam dokumen transport
+        Apabila dalam LC disyaratkan dokumen transport diterbitkan "to order", "to the order of shipper", "to order of issuing bank", "to order of nominated bank (or negotiating bank)" atau "consigned to issuing bank" maka dapat menjukkan consignee sebagai entitas apapun yang disebutkan namanya dalam LC kecuali beneficiary
+    disebut_khusus_patterns: [consignee_disebut]
+    citation: "ISBP 745 L5"
+    source_row: {sheet: Rules, row: 78}
+    disusun_manual: true
+  - id: COO-CONSIGNOR
+    # Rules!79
+    item: "Consignor"
+    source_tags: ["59", "46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika CoO menampilkan consignor/exporter atau LC mensyaratkannya."
+    check_type: pihak
+    rule_text:
+      tidak_disebut: "Dapat menunjukkan entitas selain beneficiary dari LC atau shipper seperti yang ditunjukkan pada dokumen lain yg ditetapkan"
+      disebut: "Sesuai dengan yang tercantum dalam LC"
+    disebut_khusus_patterns: [consignor_disebut]
+    citation: "UCP 600 art. 14(k); ISBP 745 L6"
+    source_row: {sheet: Rules, row: 79}
+    disusun_manual: true
+  - id: COO-INVOICE-NUMBER
+    # Rules!80
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; syarat nomor invoice di CoO ada di 46A/47A
+    item: "Nomor invoice"
+    source_tags: ["46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika CoO mencantumkan nomor invoice."
+    check_type: konsistensi_antar_dokumen
+    rule_text:
+      tidak_disebut: "Dapat berbeda dengan informasi dalam dokumen yang lain apabila eksportir atau consignor barang yang tertera pada certificate of origin bukan beneficiary"
+      disebut: "Sesuai dengan yang tercantum dalam LC"
+    disebut_khusus_patterns: [nomor_invoice_disebut]
+    citation: "ISBP 745 L8"
+    source_row: {sheet: Rules, row: 80}
+    disusun_manual: true
+  - id: COO-INVOICE-DATE
+    # Rules!81
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; syarat tanggal invoice di CoO ada di 46A/47A
+    item: "Tanggal invoice"
+    source_tags: ["46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika CoO mencantumkan tanggal invoice."
+    check_type: konsistensi_antar_dokumen
+    rule_text:
+      tidak_disebut: "Dapat berbeda dengan informasi dalam dokumen yang lain apabila eksportir atau consignor barang yang tertera pada certificate of origin bukan beneficiary"
+      disebut: "Sesuai dengan yang tercantum dalam LC"
+    disebut_khusus_patterns: [tanggal_invoice_disebut]
+    citation: "ISBP 745 L8"
+    source_row: {sheet: Rules, row: 81}
+    disusun_manual: true
+  - id: COO-SHIPMENT-ROUTE
+    # Rules!82
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; rute dari 44E/44F, syarat khusus di 46A/47A
+    item: "Rute pengiriman"
+    source_tags: ["44E", "44F", "46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika CoO mencantumkan rute pengiriman."
+    check_type: konsistensi_antar_dokumen
+    rule_text:
+      tidak_disebut: "Dapat berbeda dengan informasi dalam dokumen yang lain apabila eksportir atau consignor barang yang tertera pada certificate of origin bukan beneficiary"
+      disebut: "Sesuai dengan yang tercantum dalam LC"
+    disebut_khusus_patterns: [rute_disebut]
+    citation: "ISBP 745 L8"
+    source_row: {sheet: Rules, row: 82}
+    disusun_manual: true

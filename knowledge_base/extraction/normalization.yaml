@@ -1,0 +1,37 @@
+# Normalisasi teks dasar sebelum pencocokan sinonim dan pola.
+#
+# Urutan: spasi dirapatkan, huruf besar, lalu penggantian literal di bawah dijalankan
+# berurutan (`from` ikut dijadikan huruf besar). Penggantian literal berlaku di mana saja
+# dalam teks, jadi hanya masukkan bentuk yang tidak mungkin menjadi bagian kata lain.
+# Penggantian yang lebih panjang ditulis lebih dulu.
+collapse_whitespace: true
+uppercase: true
+decimal_separator: ","
+replacements:
+  # Singkatan dokumen dan L/C
+  - {from: "B / L", to: "B/L"}
+  - {from: "B/L(S)", to: "B/L"}
+  - {from: "BILL(S) OF LADING", to: "BILLS OF LADING"}
+  - {from: "L / C", to: "L/C"}
+  # Salah ketik yang terlihat di sampel 46A
+  - {from: "FUMINGATION", to: "FUMIGATION"}
+  - {from: "ANALYIS", to: "ANALYSIS"}
+  - {from: "ISPM NO. 15", to: "ISPM NO.15"}
+  # Satuan
+  - {from: "METRIC TONNES", to: "MT"}
+  - {from: "METRIC TONNE", to: "MT"}
+  - {from: "METRIC TONS", to: "MT"}
+  - {from: "METRIC TON", to: "MT"}
+  - {from: "M/TONS", to: "MT"}
+  - {from: "KILOGRAMS", to: "KGS"}
+  - {from: "CUBIC METERS", to: "CBM"}
+  - {from: "CUBIC METRES", to: "CBM"}
+  # Pelabuhan
+  - {from: "PELABUHAN ", to: "PORT "}
+  - {from: "TG. PRIOK", to: "TANJUNG PRIOK"}
+  - {from: "TG PRIOK", to: "TANJUNG PRIOK"}
+  - {from: "TG. PERAK", to: "TANJUNG PERAK"}
+  - {from: "TG PERAK", to: "TANJUNG PERAK"}
+  - {from: "TG. EMAS", to: "TANJUNG EMAS"}
+  - {from: "TG EMAS", to: "TANJUNG EMAS"}
+  - {from: "ANY PORT IN INDONESIA", to: "ANY INDONESIAN PORT"}

@@ -1,0 +1,66 @@
+# Sinonim judul dokumen 46A.
+#
+# Kecocokan hanya dihitung pada judul dokumen (frasa nomina di awal klausul 46A setelah
+# penanda butir), bukan pada dokumen lain yang disebut di dalam klausul (origin R19).
+# Teks klausul dinormalisasi dulu dengan normalization.yaml (huruf besar, spasi tunggal,
+# mis. "BILL(S) OF LADING" menjadi "BILLS OF LADING").
+#
+# Sumber: kolom "Alternative Name of Document Title" sheet "Rules" (Invoice, B/L), ditambah
+# bentuk jamak/varian yang muncul di teks 46A sampel. Jangan menambahkan sinonim yang
+# termuat di sinonim jenis dokumen lain (mis. "CERTIFICATE" saja), supaya satu judul tidak
+# cocok dengan dua jenis dokumen.
+synonyms:
+  - document_type: INVOICE
+    titles:
+      # Rules!2 kolom "Alternative Name of Document Title"
+      - INVOICE
+      - COMMERCIAL INVOICE
+      - CUSTOM INVOICE
+      - CUSTOMS INVOICE
+      - TAX INVOICE
+      - FINAL INVOICE
+      - CONSULAR INVOICE
+  - document_type: BILL_OF_LADING
+    titles:
+      - BILL OF LADING
+      - BILLS OF LADING
+      # Rules!24 kolom "Alternative Name of Document Title"
+      - MARINE BILL OF LADING
+      - OCEAN BILL OF LADING
+      - PORT-TO-PORT BILL OF LADING
+      # varian di sampel 46A
+      - MARINE BILLS OF LADING
+      - OCEAN BILLS OF LADING
+      - MARINE OCEAN BILL OF LADING
+      - B/L
+  - document_type: CERTIFICATE_OF_ORIGIN
+    titles:
+      - CERTIFICATE OF ORIGIN
+      - E-CERTIFICATE OF ORIGIN
+      - ELECTRONIC CERTIFICATE OF ORIGIN
+      - COO
+      - E-COO
+  # Dokumen tidak didukung: sinonim dipakai supaya klausulnya langsung masuk daftar tidak
+  # didukung tanpa memanggil LLM.
+  - document_type: PACKING_LIST
+    titles: [PACKING LIST, WEIGHT MEMO/PACKING LIST, WEIGHT MEMO, WEIGHT LIST]
+  - document_type: INSURANCE_DOCUMENT
+    titles: [INSURANCE POLICY, INSURANCE CERTIFICATE, INSURANCE POLICY/CERTIFICATE, INSURANCE POLICY OR CERTIFICATE]
+  - document_type: PHYTOSANITARY_CERTIFICATE
+    titles: [PHYTOSANITARY CERTIFICATE, E-PHYTOSANITARY CERTIFICATE]
+  - document_type: FUMIGATION_CERTIFICATE
+    titles: [FUMIGATION CERTIFICATE, CERTIFICATE OF FUMIGATION]
+  - document_type: ISPM15_CERTIFICATE
+    titles: [CERTIFICATE OF ISPM NO.15, CERTIFICATE OF ISPM 15, ISPM 15 CERTIFICATE]
+  - document_type: HEALTH_CERTIFICATE
+    titles: [HEALTH CERTIFICATE, E-HEALTH CERTIFICATE, CERTIFICATE OF HEALTH]
+  - document_type: QUALITY_CERTIFICATE
+    titles: [CERTIFICATE OF ANALYSIS, CERTIFICATE OF SAMPLING AND ANALYSIS, CERTIFICATE OF QUALITY]
+  - document_type: WEIGHT_CERTIFICATE
+    titles: [CERTIFICATE OF WEIGHT, CERTIFICATE OF QUANTITY, WEIGHT CERTIFICATE]
+  - document_type: DRAFT_SURVEY_REPORT
+    titles: [DRAFT SURVEY REPORT, CERTIFICATE OF DRAFT SURVEY]
+  - document_type: INSPECTION_REPORT
+    titles: [INSPECTION REPORT]
+  - document_type: BENEFICIARY_CERTIFICATE
+    titles: [BENEFICIARY CERTIFICATE, BENEFICIARY'S CERTIFICATE]
