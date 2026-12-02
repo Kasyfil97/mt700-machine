@@ -66,3 +66,30 @@ def make_app(api_pool: PdfWorkerPool, repo_registry):
     from tests.integration.api_support import ApiFactory, StubJwks
 
     return ApiFactory(pool=api_pool, registry=repo_registry, jwks=StubJwks())
+
+
+# --- output gabungan sampel asli (U13) ----------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def combined_sample_outputs(api_pool: PdfWorkerPool, repo_registry) -> dict[str, dict]:
+    """Respons ``POST /v1/gabungan`` per nomor sampel ("01".."10"), deterministik.
+
+    Lokal tanpa autentikasi, kunci HMAC tetap, dan classifier palsu yang selalu menjawab
+    ``TIDAK_TAHU`` (tanpa jaringan). Respons hanya disimpan di memori.
+    """
+    if not SAMPLES_AVAILABLE:
+        pytest.skip("sampel asli di documents/ tidak tersedia")
+    from fastapi.testclient import TestClient
+
+    from lc_service.llm import FakeClassifier
+    from tests.integration.api_support import ApiFactory, StubJwks, local_env, multipart_files
+
+    factory = ApiFactory(pool=api_pool, registry=repo_registry, jwks=StubJwks())
+    outputs: dict[str, dict] = {}
+    with TestClient(factory(local_env(), classifier=FakeClassifier())) as client:
+        for sample_id, path in SAMPLE_PDFS.items():
+            resp = client.post("/v1/gabungan", files=multipart_files(path.read_bytes()))
+            assert resp.status_code == 200, f"sampel {sample_id}: HTTP {resp.status_code}"
+            outputs[sample_id] = resp.json()
+    return outputs
