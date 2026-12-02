@@ -94,7 +94,9 @@ semua_dokumen:
 
 # Pola kasus "disebut khusus di LC" (origin R26), dirujuk lewat disebut_khusus_patterns di
 # rule set. Dicocokkan ke klausul 46A instance dokumen dan semua klausul 47A yang berlaku
-# untuknya (termasuk klausul semua dokumen).
+# untuknya (termasuk klausul semua dokumen). Untuk item yang source_tags-nya memuat 45A
+# (harga satuan, trade term, potongan, toleransi), klausul 45A kandidat ikut dipindai
+# (deviasi dari R26, lihat lc_service/requirements/builder.py).
 disebut_khusus:
   - id: manually_signed
     phrase: MANUALLY SIGNED
@@ -121,7 +123,7 @@ disebut_khusus:
     description: Draf. Sengaja tidak mencocokkan "WILL BE DEDUCTED" (biaya discrepancy di 47A).
   - id: trade_term
     regex: '\b(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|C&F|CNF)\b|\bINCOTERMS?\b|\bTRADE\s+TERMS?\b'
-    description: Draf. Trade term umumnya ada di 45A (tidak ikut dipindai untuk kasus disebut khusus).
+    description: Draf. Trade term umumnya ada di 45A; item yang source_tags-nya memuat 45A ikut memindai klausul 45A.
   - id: toleransi_disebut
     regex: '\bMORE\s+OR\s+(?:\d+(?:[.,]\d+)?\s*(?:PCT|PERCENT|%)\s+)?LESS\b|\+\s*/\s*-|\bPLUS\s*(?:/|OR)\s*MINUS\b|\bTOLERANCE\b'
     description: Sama dengan pola toleransi di rujukan_tag (sampel 02, 05, 06, 07, 09, 10).
