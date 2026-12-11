@@ -6,17 +6,26 @@ di satu monorepo dan dijalankan dengan Docker Compose.
 
 ## Alur
 
-```
-UI (React) ──► gateway (FastAPI) ──► Redis queue ──► orchestrator
-                   │                                     │
-                   │ simpan PDF ke volume /data          ├─► extractor  : extract_lc (lc_core tahap 1+2)
-                   │ buat job (Postgres app.*)           │               extract_document (text layer / PaddleOCR
-                   │ bekukan versi knowledge aktif       │               [+ OCRIA-1] → segmentasi → LLM field + grounding)
-                   ▼                                     ├─► validator  : rule plan + kelengkapan (46A vs presentasi)
-              Postgres (app, kb + pgvector)              │               vertikal (deterministik + LLM judge + kalkulator
-              MongoDB (lc_extractions, documents,        │               + pasal UCP/ISBP dari pgvector)
-                       findings, reports)                │               horizontal (konsistensi antar dokumen, UCP 14(d))
-                                                         └─► summarizer : ringkasan + narasi untuk analis
+```mermaid
+flowchart LR
+    UI["UI<br/>React + Vite"] --> GW["gateway<br/>FastAPI"]
+    GW -->|"simpan PDF"| VOL[("volume /data")]
+    GW -->|"buat job,<br/>bekukan versi knowledge"| PG[("Postgres<br/>app, kb + pgvector")]
+    GW -->|"enqueue"| RQ[["Redis queue (arq)"]]
+    RQ --> ORC["orchestrator"]
+
+    ORC -->|"1. extract_lc<br/>2. extract_docs"| EXT["extractor<br/>lc_core tahap 1+2 ·<br/>text layer / PaddleOCR [+ OCRIA-1] ·<br/>segmentasi · LLM field + grounding"]
+    ORC -->|"3. rule_plan<br/>4. vertical<br/>5. horizontal"| VAL["validator<br/>rule plan + kelengkapan ·<br/>deterministik + LLM judge + kalkulator ·<br/>konsistensi antar dokumen (UCP 14d)"]
+    ORC -->|"6. summarize"| SUM["summarizer<br/>ringkasan + narasi"]
+
+    EXT --> MG[("MongoDB<br/>lc_extractions, documents,<br/>findings, reports")]
+    VAL --> MG
+    SUM --> MG
+    VAL -->|"pasal UCP/ISBP"| PG
+    EXT -.-> OCR(["PaddleOCR / OCRIA-1"])
+    EXT -.-> LLM(["LLM (Bedrock)"])
+    VAL -.-> LLM
+    SUM -.-> LLM
 ```
 
 | Tahap (`app.job_step`) | Service | Hasil |
