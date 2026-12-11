@@ -1,0 +1,12 @@
+# Sumber normatif yang dipotong per pasal dan di-embed ke kb.knowledge_chunk.
+# PDF disimpan di luar Git (lisensi ICC); path relatif terhadap root repo.
+# Untuk revisi baru (mis. ISBP 821): tambahkan entri dengan source_code/version baru.
+sources:
+  - source_code: UCP600
+    version: "2007"
+    title: "ICC Uniform Customs and Practice for Documentary Credits (UCP 600)"
+    path: "documents/UCP 600.pdf"
+  - source_code: ISBP745
+    version: "2013"
+    title: "International Standard Banking Practice (ISBP 745)"
+    path: "documents/International Standard Banking Practice 2013.pdf"

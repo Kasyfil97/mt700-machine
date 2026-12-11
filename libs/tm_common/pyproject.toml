@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tm_common"
+version = "0.1.0"
+description = "Utilitas bersama service trade-machine: config, DB, storage, schema, klien OCR/LLM/embedding, knowledge"
+requires-python = ">=3.12"
+dependencies = [
+  "lc_core",
+  "pydantic>=2",
+  "psycopg[binary]>=3.2",
+  "pymongo>=4.10",
+  "redis>=5",
+  "arq>=0.26",
+  "requests",
+  "pdfplumber>=0.11.11",
+  "pypdf>=6.21.2",
+  "pypdfium2>=4.30",
+  "ruamel.yaml",
+  "rapidfuzz>=3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["tm_common*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,6 +1,8 @@
+# Data nasabah & rahasia
 documents/
 .env
-bedrock_session.py
+/bedrock_session.py
+data/
 
 # Python
 .venv/
@@ -11,6 +13,12 @@ __pycache__/
 build/
 dist/
 
+# Node / UI
+ui/node_modules/
+ui/dist/
+
 # Golden sampel asli berisi data nasabah; jangan di-commit.
-tests/golden/samples/
+**/tests/golden/samples/
 tests/**/__snapshots__/
+ocria-service/
+*.tsbuildinfo

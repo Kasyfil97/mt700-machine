@@ -1,0 +1,124 @@
+name: trade-machine
+
+# Konfigurasi bersama service Python. Rahasia (Azure/AWS untuk Bedrock, token embedding)
+# dibaca dari .env di root repo; nilai TM_* di bawah menunjuk ke container di jaringan compose.
+x-python-service: &python-service
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  env_file:
+    - path: .env
+      required: false
+  environment: &python-env
+    TM_ENVIRONMENT: local
+    TM_PG_DSN: postgresql://trade:trade@postgres:5432/trade
+    TM_MONGO_URL: mongodb://mongo:27017
+    TM_REDIS_URL: redis://redis:6379/0
+    TM_DATA_DIR: /data
+    TM_LLM_MODE: ${TM_LLM_MODE:-bedrock}
+    PADDLE_OCR_URL: ${PADDLE_OCR_URL:-http://10.213.128.67:8070/ocr}
+    # OCRIA-1 berjalan terpisah (compose sendiri, API di host :8000); kosong/tidak sehat = dilewati
+    OCRIA_URL: ${OCRIA_URL:-http://host.docker.internal:8000}
+    LC_ENVIRONMENT: local
+    LC_AUTH_DISABLED: "true"
+    LC_PARSE_TIMEOUT_SECONDS: "60"
+    BEDROCK_SESSION_PATH: /app/vendor/bedrock_session.py
+  volumes:
+    - jobdata:/data
+    - ./bedrock_session.py:/app/vendor/bedrock_session.py:ro
+  depends_on:
+    postgres: {condition: service_healthy}
+    mongo: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: trade
+      POSTGRES_PASSWORD: trade
+      POSTGRES_DB: trade
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${TM_PG_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trade -d trade"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongodata:/data/db
+    ports:
+      - "127.0.0.1:${TM_MONGO_PORT:-27018}:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 30s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TM_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  gateway:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: gateway}}
+    command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - jobdata:/data
+      - ./bedrock_session.py:/app/vendor/bedrock_session.py:ro
+      - ./documents:/app/documents:ro   # sumber UCP/ISBP untuk seed (gitignored)
+    ports:
+      - "127.0.0.1:${TM_GATEWAY_PORT:-8080}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  orchestrator:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: orchestrator}}
+    command: ["arq", "orchestrator.worker.WorkerSettings"]
+
+  extractor:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: extractor}}
+    command: ["arq", "extractor.worker.WorkerSettings"]
+
+  validator:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: validator}}
+    command: ["arq", "validator.worker.WorkerSettings"]
+
+  summarizer:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: summarizer}}
+    command: ["arq", "summarizer.worker.WorkerSettings"]
+
+  ui:
+    build: {context: ./ui}
+    restart: unless-stopped
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${TM_UI_PORT:-3000}:80"
+
+volumes:
+  pgdata:
+  mongodata:
+  jobdata:

@@ -1,165 +1,121 @@
-# mt700-machine
+# Trade Machine
 
-Service FastAPI tanpa state yang mengubah PDF Copy SWIFT Incoming (MT700, dengan MT707 opsional)
-menjadi LC efektif bertanda tangan, lalu menjadi JSON requirement per dokumen (Invoice, Bill of
-Lading, Certificate of Origin) berdasarkan rule set di `knowledge_base/`.
+Validasi dokumen trade finance (LC, Commercial Invoice, Bill of Lading, Certificate of Origin)
+terhadap syarat LC dan UCP 600 / ISBP 745. Semua service, UI, skema DB, dan knowledge base ada
+di satu monorepo dan dijalankan dengan Docker Compose.
 
 ## Alur
 
-| Alur | Endpoint | Peran (app role) | Input | Output |
-|---|---|---|---|---|
-| Tahap 1 | `POST /v1/tahap1` | `LcService.Tahap1` | multipart: `files` (satu atau lebih PDF), `status_amandemen` opsional (JSON) | Kontrak LC efektif (`effective_lc/1`) bertanda tangan HMAC, plus blok `audit` |
-| Tahap 2 | `POST /v1/tahap2` | `LcService.Tahap2` | `application/json`: kontrak dari Tahap 1 (boleh dengan koreksi manual) | `RequirementsResult` (`requirements/1`) plus blok `audit` |
-| Gabungan | `POST /v1/gabungan` | `LcService.Gabungan` | sama dengan Tahap 1 | `{"tahap1", "tahap2", "stage2_error", "audit"}`. Jika Tahap 2 gagal, hasil Tahap 1 tetap dikembalikan dan error ada di `stage2_error`. |
-| Reload KB | `POST /v1/admin/kb/reload` | `LcService.Admin` | tanpa body | Ringkasan snapshot KB baru. Jika gagal: 422 dan snapshot lama tetap aktif. |
-| Health | `GET /health` | tanpa autentikasi | | Versi service dan snapshot KB aktif |
+```
+UI (React) ──► gateway (FastAPI) ──► Redis queue ──► orchestrator
+                   │                                     │
+                   │ simpan PDF ke volume /data          ├─► extractor  : extract_lc (lc_core tahap 1+2)
+                   │ buat job (Postgres app.*)           │               extract_document (text layer / PaddleOCR
+                   │ bekukan versi knowledge aktif       │               [+ OCRIA-1] → segmentasi → LLM field + grounding)
+                   ▼                                     ├─► validator  : rule plan + kelengkapan (46A vs presentasi)
+              Postgres (app, kb + pgvector)              │               vertikal (deterministik + LLM judge + kalkulator
+              MongoDB (lc_extractions, documents,        │               + pasal UCP/ISBP dari pgvector)
+                       findings, reports)                │               horizontal (konsistensi antar dokumen, UCP 14(d))
+                                                         └─► summarizer : ringkasan + narasi untuk analis
+```
 
-- Tahap 1 mengekstrak dan memvalidasi pesan SWIFT, menerapkan amandemen, lalu menandatangani
-  kontrak LC efektif.
-- Tahap 2 memverifikasi tanda tangan, memetakan klausul 46A/47A ke instance dokumen (rule dulu,
-  LLM sebagai fallback), lalu menyusun poin cek per dokumen beserta status kelengkapan.
-  Kontrak yang tanda tangannya tidak cocok tetap diproses, tetapi berstatus
-  `belum_terverifikasi`.
-- Error dikembalikan sebagai `application/problem+json` dengan `code` yang stabil dan `trace_id`.
-  Setiap respons membawa header `X-Trace-ID`.
+| Tahap (`app.job_step`) | Service | Hasil |
+|---|---|---|
+| `extract_lc` | extractor | Mongo `lc_extractions`: kontrak LC efektif, requirement per dokumen, ringkasan fakta LC |
+| `extract_docs` | extractor | Mongo `documents`: teks per halaman (+bbox), tipe dokumen, field + halaman + kutipan + `grounded` |
+| `rule_plan` | validator | Postgres `app.rule_plan`, temuan kelengkapan |
+| `vertical` | validator | temuan per check point per dokumen |
+| `horizontal` | validator | temuan konsistensi antar dokumen |
+| `summarize` | summarizer | Mongo `reports` |
 
-## Prasyarat Entra ID
+Status temuan: `COMPLIANT`, `DISCREPANT`, `NEEDS_REVIEW`, `NOT_CHECKED`. Tahap yang gagal dicatat
+dan tahap berikutnya tetap berjalan; pemeriksaan yang datanya tidak ada menjadi `NOT_CHECKED`.
+Tanda tangan/stempel tidak pernah dinyatakan `DISCREPANT` hanya dari OCR teks (jadi `NEEDS_REVIEW`).
 
-Token divalidasi sebagai access token Entra ID v2 untuk grant client credentials.
+## Struktur
 
-1. App registration service memakai access token versi 2: set `requestedAccessTokenVersion: 2`
-   di manifest (`api.requestedAccessTokenVersion`).
-2. Tambahkan klaim opsional `idtyp` pada access token. Service hanya menerima `idtyp=app`.
-3. Definisikan app role `LcService.Tahap1`, `LcService.Tahap2`, `LcService.Gabungan`, dan
-   `LcService.Admin`. Berikan role langsung ke service principal setiap aplikasi pemanggil
-   (bukan lewat grup).
-4. Daftarkan client ID setiap pemanggil di allowlist `azp` (`LC_ENTRA_ALLOWED_AZP`).
+```
+docker-compose.yml        postgres (pgvector), mongo, redis, gateway, 4 worker, ui
+docker/python.Dockerfile  image bersama service Python (build arg SERVICE)
+db/init/                  skema Postgres (app.*, kb.*, trigger imutabilitas versi)
+libs/lc_core/             parser SWIFT MT700/MT707, amandemen, pemetaan 46A/47A, requirement (eks lc_service)
+libs/tm_common/           config, DB, storage, queue, schema, klien OCR/embedding/LLM, normalisasi, kalkulator, repo KB
+services/<nama>/          gateway, orchestrator, extractor, validator, summarizer
+ui/                       React + Vite (nginx, proxy /api → gateway)
+knowledge_base/           sumber seed: rule set YAML, extraction KB, master data, daftar sumber UCP/ISBP
+scripts/seed_knowledge.py memuat knowledge ke Postgres (idempoten)
+```
 
-Token v1 (issuer `sts.windows.net`, klaim `appid`, tanpa `idtyp`) ditolak. Tanpa langkah 1 dan 2,
-semua pemanggil akan ditolak.
+## Menjalankan
 
-## Variabel environment
+Prasyarat: Docker, `bedrock_session.py` di root repo (tidak di-commit), dan `.env` (salin dari
+`.env.example`; isi kredensial Bedrock dan `EMBED_*`).
 
-Service (`lc_service/config.py`, prefiks `LC_`, juga dibaca dari `.env`):
+```powershell
+docker compose up -d --build
+```
 
-| Variabel | Keterangan |
-|---|---|
-| `LC_ENVIRONMENT` | `local`, `test`, `production`, dan seterusnya. Di luar `local`, kunci HMAC dan konfigurasi Entra wajib diisi. |
-| `LC_LOG_LEVEL` | Level log. |
-| `LC_KB_DIR` | Folder knowledge base (berisi `extraction/` dan `rulesets/`). |
-| `LC_AUTH_DISABLED` | Mematikan autentikasi. Hanya diizinkan jika `LC_ENVIRONMENT=local`. |
-| `LC_ENTRA_TENANT_ID` | Tenant Entra ID. |
-| `LC_ENTRA_AUDIENCE` | Audience token (client ID / App ID URI service). |
-| `LC_ENTRA_ALLOWED_AZP` | Allowlist client ID pemanggil, dipisah koma. |
-| `LC_HMAC_KEY_ID`, `LC_HMAC_KEY` | Kunci tanda tangan kontrak saat ini (minimal 32 byte). Di lokal tanpa kunci, service memakai kunci sementara per proses. |
-| `LC_HMAC_PREVIOUS_KEY_ID`, `LC_HMAC_PREVIOUS_KEY` | Kunci sebelumnya, hanya untuk verifikasi selama masa rotasi. |
-| `LC_MAX_FILE_BYTES`, `LC_MAX_FILES`, `LC_MAX_TOTAL_BYTES`, `LC_MAX_PAGES_PER_FILE` | Batas upload Tahap 1 dan Gabungan. Jika dilampaui, respons 413. |
-| `LC_MAX_STAGE2_BODY_BYTES` | Batas body Tahap 2. |
-| `LC_MAX_PENDING_AMENDMENTS` | Batas amandemen berstatus pending. |
-| `LC_PARSE_TIMEOUT_SECONDS`, `LC_WORKER_MEMORY_LIMIT_MB` | Timeout dan batas memori worker PDF. |
-| `LC_LLM_CALL_TIMEOUT_SECONDS`, `LC_LLM_TOTAL_BUDGET_SECONDS`, `LC_LLM_MAX_TOKENS`, `LC_LLM_CONFIDENCE_THRESHOLD`, `LC_LLM_RETRY_AFTER_SECONDS` | Anggaran dan ambang classifier LLM. |
+Seed knowledge sekali (atau setiap ada perubahan di `knowledge_base/`). PDF UCP 600 dan ISBP 745
+dibaca dari `documents/` sesuai `knowledge_base/sources/sources.yaml`:
 
-Classifier LLM (`lc_service/llm/bedrock_session.py`, federasi Entra ID → AWS STS → Bedrock):
+```powershell
+docker compose exec gateway python scripts/seed_knowledge.py --bundle-version 2026.12.1 --activate --approver trade-ops
+```
 
-| Variabel | Keterangan |
-|---|---|
-| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | Kredensial client credentials untuk token federasi. |
-| `AWS_ROLE_ARN_BRIDGE`, `AWS_ROLE_ARN_TARGET` | Role bridge (web identity) dan role target (akun Bedrock). |
-| `AWS_REGION` | Region Bedrock. Opsional, ada default. |
-| `BEDROCK_MODEL_ID` | Model ID. Opsional, ada default. |
+Buka UI di http://localhost:3000 (API di http://localhost:8080/docs). Port host bisa diubah lewat
+`.env` (`TM_UI_PORT`, `TM_GATEWAY_PORT`, `TM_PG_PORT`, dst.). Port 8000 sengaja tidak dipakai karena
+API OCRIA-1 berjalan di sana.
 
-Session Bedrock dibuat secara lazy pada pemanggilan pertama, tidak saat start. Jika variabel
-belum diisi atau federasi gagal, LLM dianggap tidak tersedia: klausul yang membutuhkan LLM
-ditandai `perlu_review`, dan Tahap 1 tetap berjalan.
+OCRIA-1 (VLM, CPU, lisensi non-komersial) dijalankan **terpisah** dari compose ini, dengan API di
+`127.0.0.1:8000` host. Extractor membacanya lewat `OCRIA_URL` (default
+`http://host.docker.internal:8000`). Jika kosong atau `GET /health` tidak 200, OCRIA dilewati dan
+dokumen scan dibaca dengan PaddleOCR (`PADDLE_OCR_URL`) saja. Folder `ocria-service/` tidak
+di-commit.
 
-Jangan commit `.env` atau `bedrock_session.py` di root repo. Keduanya sudah tercantum di
-`.gitignore`.
+## Knowledge base berversi
 
-## Menjalankan lokal
+Tiga jenis knowledge, masing-masing berversi dengan status `draft → approved → retired` dan satu
+versi aktif:
+
+- **bundle**: rule set YAML + extraction KB lc_core (`kb.bundle_version`, `kb.bundle_file`, `kb.rule`)
+- **source**: teks UCP 600 / ISBP 745 per pasal/paragraf + embedding (`kb.source_version`, `kb.knowledge_chunk`)
+- **master_data**: alias pelabuhan/negara, bentuk badan usaha, satuan, sinonim judul dokumen
+
+Aturan:
+
+- Isi versi yang sudah `approved` dikunci trigger DB; koreksi selalu lewat versi baru. Satu-satunya
+  perubahan yang diizinkan adalah re-embedding (teks chunk tidak berubah).
+- Setiap job mencatat versi bundle, source, dan master data yang aktif saat dibuat, dan memakai
+  versi itu sampai selesai. Job lama tetap bisa dijelaskan dengan versi aslinya.
+- Aktivasi versi baru langsung dipakai job berikutnya tanpa restart (cache per versi).
+- Upload, approve, activate, dan hapus draft dicatat di `app.audit_event`.
+
+Cara mengubah knowledge:
+
+1. **Halaman Knowledge di UI** (`/admin`): unggah YAML yang diubah (sisanya diambil dari versi
+   aktif) atau ZIP lengkap → divalidasi dengan model lc_core → draft + diff vs versi aktif →
+   Setujui → Aktifkan. Sumber UCP/ISBP baru (PDF) dan master data (YAML) dengan alur yang sama.
+2. **Dari Git**: ubah `knowledge_base/`, lalu jalankan `seed_knowledge.py` dengan `--bundle-version`
+   baru. Embedding chunk yang isinya tidak berubah dipakai ulang.
+
+## Pengembangan
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
-
-$env:LC_ENVIRONMENT = "local"
-$env:LC_AUTH_DISABLED = "true"
-.venv\Scripts\python -m uvicorn lc_service.main:create_app --factory --port 8000
+.venv\Scripts\pip install -e libs/lc_core[dev] -e libs/tm_common -e services/gateway -e services/orchestrator -e services/extractor -e services/validator -e services/summarizer
+.venv\Scripts\python -m pytest -q libs services
 ```
 
-Contoh panggilan (lokal, tanpa token):
+UI dengan hot reload (API diproksikan ke gateway di port 8080):
 
 ```powershell
-curl.exe -F "files=@swift.pdf;type=application/pdf" http://localhost:8000/v1/gabungan
+cd ui; npm install; npm run dev
 ```
 
-Dokumentasi OpenAPI tersedia di `http://localhost:8000/docs`.
+## Catatan
 
-## Test
-
-```powershell
-.venv\Scripts\python -m pytest
-```
-
-Seluruh suite berjalan sekitar 4 menit. Test integrasi pada sampel asli di
-`documents/Sampel Dokumen Eksplorasi/` otomatis dilewati jika folder itu tidak ada. Folder itu
-di-gitignore.
-
-Golden test (`tests/integration/test_golden_samples.py`) membandingkan output alur gabungan
-kesepuluh sampel dengan `tests/golden/samples/<folder sampel>.json`. Field volatil seperti
-`request_id`, `timestamp`, dan `submitted_by` dibuang sebelum dibandingkan. Golden berisi data
-nasabah, sehingga folder ini di-gitignore dan tidak boleh di-commit. Untuk membuat atau
-memperbarui golden:
-
-```powershell
-$env:LC_UPDATE_GOLDEN = "1"
-.venv\Scripts\python -m pytest tests/integration/test_golden_samples.py
-Remove-Item Env:LC_UPDATE_GOLDEN
-```
-
-Setelah regenerasi, review perubahannya sebelum dipakai sebagai acuan baru.
-
-Bahan validasi untuk examiner ada di `docs/validation/`:
-
-- `examiner-notes-trace.md` memetakan discrepancy di catatan examiner ke poin cek. Isinya
-  diuji oleh `tests/integration/test_examiner_notes_trace.py`.
-- `sample-01-mt700-sheet-differences.md` mencatat selisih sheet "MT 700" dengan hasil parse PDF.
-
-## Knowledge base
-
-```
-knowledge_base/
-  extraction/              # versi KB ekstraksi (manifest.yaml)
-    manifest.yaml
-    documents.yaml         # jenis dokumen dan judul yang dikenali
-    patterns.yaml          # pola regex (disebut khusus, tautan 47A, dan sejenisnya)
-    synonyms.yaml
-    normalization.yaml
-    prompts.yaml           # prompt classifier LLM (berversi)
-  rulesets/
-    2026.1/
-      manifest.yaml        # versi, status (draft/approved), approver, applicable_rules
-      invoice.yaml
-      bill_of_lading.yaml
-      certificate_of_origin.yaml
-```
-
-- Rule set dipilih berdasarkan field 40E (applicable rules) LC. Jika tidak ada rule set yang cocok,
-  respons 422 `rule_set_tidak_ditemukan`. Pada alur gabungan, error ini masuk ke `stage2_error`.
-- Setelah KB diubah, panggil `POST /v1/admin/kb/reload` (peran `LcService.Admin`). KB baru
-  divalidasi lebih dulu. Jika tidak valid, snapshot lama tetap dipakai. Request yang sedang
-  berjalan tetap memakai snapshot saat request itu dimulai. Versi dan hash snapshot tercatat di
-  `audit.versions` setiap respons.
-- `scripts/draft_mapping_from_xlsx.py` membuat draf rule set dari spreadsheet Mapping Rules.
-  Hasilnya perlu dikurasi manual.
-
-## Catatan dan batasan
-
-- **Layout MT707 belum terverifikasi.** Parser amandemen hanya diuji dengan fixture sintetis
-  (`tests/fixtures/synthetic/mt707/`). Sampel MT707 nyata perlu diminta ke trade ops sebelum rilis.
-- **Batas memori worker di Linux belum diuji.** Jalur `RLIMIT_AS` untuk POSIX belum pernah
-  dijalankan. Pengembangan dan test berjalan di Windows (Job Object).
-- **Rule set 2026.1 masih draft.** Sitasi pasal dan sebagian tag yang bertanda
-  `disusun_manual: true` wajib direview trade ops. Setelah review, isi `approver` dan ubah
-  `status` ke `approved`. Status draft terlihat di cap versi setiap output.
-- **LLM menerima teks klausul apa adanya.** Teks klausul 46A/47A dikirim tanpa masking ke Bedrock
-  (region ap-southeast-3), sesuai keputusan pengguna. Teks klausul tidak pernah ditulis ke log.
+- Model LLM (`gpt-oss-120b` via Bedrock) hanya menerima teks; elemen visual (tanda tangan, stempel,
+  koreksi tulisan tangan) hanya bisa dinilai jika OCRIA-1 aktif, dan tetap perlu konfirmasi examiner.
+- `documents/` berisi sampel nyata nasabah dan tidak boleh di-commit. Teks UCP 600 / ISBP 745
+  berlisensi ICC; jangan didistribusikan di luar penggunaan internal.
+- MVP tanpa autentikasi; header `X-User` hanya untuk jejak audit.
