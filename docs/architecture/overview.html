@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Machine: arsitektur dan alur validasi</title>
+<meta name="claude:search" content="Halaman penjelasan arsitektur sistem validasi dokumen Letter of Credit. Berisi dua diagram arsitektur (high-level dan service) serta penjelasan enam tahap validasi dari ekstraksi LC sampai ringkasan. Mirip dokumen arsitektur teknis atau system overview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0b2f3d);--ink:light-dark(#06222e,#e3f3f8);
+  --mute:light-dark(#3d5a66,#9fc0cc);--line:light-dark(#b9dbe6,#1c4757);--hot:#ff2e7e;--hot-ink:light-dark(#c4004f,#ff6fa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.6vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+h3{font-size:19px;font-weight:500;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--hot-ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 20px}
+header p{font-size:18px;color:var(--mute);margin-top:14px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:22px;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 0}
+nav a:hover{color:var(--hot-ink)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+html{scroll-padding-top:72px}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+figure{margin:18px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:10px 16px;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tabs button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:22px}
+.big div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.big b{display:block;font:700 34px/1 "Space Grotesk",sans-serif;margin-bottom:6px}
+.big span{font-size:14px;color:var(--mute)}
+ol.steps{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:14px}
+.steps>li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.steps .n{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 19px "Space Grotesk",sans-serif}
+.steps .svc{display:inline-block;font-size:13px;font-weight:600;color:var(--hot-ink);margin-bottom:4px}
+.steps ul{margin:6px 0 0;padding-left:20px}
+.steps ul li{margin-bottom:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+.card ul{margin:8px 0 0;padding-left:20px}
+.card li{margin-bottom:6px}
+table{width:100%;border-collapse:collapse;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.st{font-weight:700;white-space:nowrap}
+.st.d{color:var(--hot-ink)}
+.ladder{margin-top:18px;display:grid;gap:8px}
+.ladder div{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;font-size:15px;align-items:start}
+.ladder i{display:block;width:12px;height:12px;border-radius:50%;background:var(--ink);margin-top:6px}
+.ladder i.h{background:var(--hot)}
+footer{padding:30px 0 50px;font-size:14px;color:var(--mute)}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+  .steps>li{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Setiap dokumen LC diperiksa dalam enam tahap, dan setiap temuan membawa bukti serta pasal</h1>
+  <p>Trade Machine membaca LC (SWIFT MT700 beserta amandemennya) dan dokumen pendukung (Commercial Invoice, Bill of Lading, Certificate of Origin). Sistem lalu memeriksa dokumen terhadap syarat LC, UCP 600, dan ISBP 745, dan menyerahkan hasilnya ke analis untuk diputuskan.</p>
+  <nav class="scroll" aria-label="Bagian halaman">
+    <a href="#arsitektur">Arsitektur</a><a href="#alur">Alur validasi</a><a href="#penilaian">Cara menilai</a><a href="#status">Status temuan</a><a href="#knowledge">Knowledge</a><a href="#batasan">Batasan</a>
+  </nav>
+</header>
+
+<section id="arsitektur" style="padding-top:20px">
+  <h2>Arsitektur</h2>
+  <p>Analis bekerja lewat Web UI. Pemeriksaan berjalan di belakang layar sebagai rangkaian worker yang dikendalikan antrian, sehingga satu job tidak menahan job lain.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-hl" aria-selected="true" aria-controls="p-hl">High-level</button>
+    <button role="tab" id="t-svc" aria-selected="false" aria-controls="p-svc">Service, UI &amp; database</button>
+  </div>
+  <figure id="p-hl" role="tabpanel" aria-labelledby="t-hl">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="architecture-dark.png">
+      <img src="architecture.png" alt="Arsitektur high-level: Analis ke Web UI, gateway, Redis, orchestrator, lalu extractor, validator dan summarizer; service knowledge; PostgreSQL, MongoDB, volume /data; layanan eksternal PaddleOCR, OCRIA-1, Amazon Bedrock dan Embedding" width="2920" height="1982">
+    </picture>
+    <figcaption>Seluruh sistem, termasuk layanan eksternal: OCR, LLM, dan embedding.</figcaption>
+  </figure>
+  <figure id="p-svc" role="tabpanel" aria-labelledby="t-svc" hidden>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="services-dark.png">
+      <img src="services.png" alt="Sepuluh container Docker Compose: ui, gateway, knowledge, Redis, orchestrator, extractor, validator, summarizer, PostgreSQL dan MongoDB" width="2280" height="2020" loading="lazy">
+    </picture>
+    <figcaption>Hanya 10 container di Docker Compose: UI, 6 service Python, dan 3 penyimpanan data.</figcaption>
+  </figure>
+  <div class="big">
+    <div><b>10</b><span>container dalam Docker Compose</span></div>
+    <div><b>6</b><span>tahap per job, dijalankan berurutan</span></div>
+    <div><b>4</b><span>layanan eksternal (OCRIA-1 opsional)</span></div>
+    <div><b>3</b><span>sumber aturan: syarat LC, UCP 600, ISBP 745</span></div>
+  </div>
+</section>
+
+<section id="alur">
+  <h2>Alur validasi</h2>
+  <p>Analis mengunggah PDF LC dan dokumen pendukung. Gateway menyimpan file dan membuat job, dan orchestrator menjalankan enam tahap berikut. Jika satu tahap gagal, kegagalannya dicatat dan tahap berikutnya tetap berjalan. Pemeriksaan yang datanya tidak ada ditandai <b>NOT_CHECKED</b>, tidak ditebak.</p>
+  <ol class="steps">
+    <li><span class="n">1</span><div><span class="svc">extractor · extract_lc</span><h3>Baca LC dan susun syarat per dokumen</h3>
+      <ul><li>Pesan SWIFT MT700 (beserta MT701/707/708) diurai per field memakai katalog tag dari knowledge base. Amandemen diterapkan sehingga terbentuk kontrak LC yang berlaku.</li>
+      <li>Klausul 46A (dokumen yang diminta) dan 47A (syarat tambahan) dipetakan menjadi daftar dokumen beserta check point masing-masing.</li>
+      <li>Untuk setiap aturan ditentukan kasusnya: LC menyebut syarat khusus, atau berlaku default UCP/ISBP.</li></ul></div></li>
+    <li><span class="n">2</span><div><span class="svc">extractor · extract_docs</span><h3>Baca dokumen pendukung</h3>
+      <ul><li>Teks per halaman diambil dari text layer PDF. Halaman hasil scan dibaca dengan PaddleOCR, dan OCRIA-1 menambahkan pembacaan visual bila aktif.</li>
+      <li>Satu PDF bisa berisi beberapa dokumen. Halaman dikelompokkan berdasarkan judul, dan tipe yang dipilih analis saat upload diutamakan.</li>
+      <li>LLM mengekstrak field (nomor LC, jumlah, pelabuhan, kapal, berat, dan lainnya) lengkap dengan halaman dan kutipan. Setiap kutipan dicocokkan ke teks OCR (<i>grounded</i>), sehingga nilai yang tidak ada di dokumen tidak dipakai sebagai fakta.</li></ul></div></li>
+    <li><span class="n">3</span><div><span class="svc">validator · rule_plan</span><h3>Cek kelengkapan dan susun rencana pemeriksaan</h3>
+      <ul><li>Setiap dokumen yang diminta 46A dicari di antara dokumen yang diunggah. Dokumen yang tidak ada menjadi <b>DISCREPANT</b> (UCP 600 art. 14(a), 17).</li>
+      <li>Untuk B/L full set, jumlah lembar original yang terdeteksi dibandingkan dengan yang diminta. Jika kurang, ditandai untuk cek fisik.</li>
+      <li>Dokumen yang tidak diminta LC dicatat tapi tidak diperiksa (UCP 14(g)). Dokumen yang diminta tapi belum didukung diserahkan ke pemeriksaan manual.</li>
+      <li>Hasilnya adalah rule plan: daftar check point per dokumen, masing-masing dengan teks aturan, nilai LC, kondisi tolak, dan pasal rujukan.</li></ul></div></li>
+    <li><span class="n">4</span><div><span class="svc">validator · vertical</span><h3>Periksa setiap dokumen terhadap LC</h3>
+      <ul><li>Setiap check point dinilai per dokumen. Aturan yang bisa dihitung pasti, seperti mata uang, toleransi jumlah, nomor LC, tanggal shipment, dan pelabuhan muat/tujuan, dinilai secara deterministik.</li>
+      <li>Aturan lain dinilai LLM judge (lihat bagian berikut).</li>
+      <li>Untuk B/L juga dicek periode presentasi: paling lambat N hari setelah shipment dan tidak melewati expiry (UCP 14(c), 29).</li></ul></div></li>
+    <li><span class="n">5</span><div><span class="svc">validator · horizontal</span><h3>Bandingkan data antar dokumen</h3>
+      <ul><li>Tiga belas data inti dibandingkan antar dokumen, antara lain nomor LC, nomor dan tanggal invoice, penjual/shipper, kapal, pelabuhan, berat, kuantitas, kemasan, kontainer, marks, dan deskripsi barang.</li>
+      <li>Urutannya: sama persis, lalu sama setelah dinormalisasi (angka, tanggal, alias pelabuhan, nama badan usaha). Jika masih berbeda, LLM menilai apakah perbedaannya <i>bertentangan</i> atau hanya variasi penulisan yang wajar (UCP 600 art. 14(d)).</li></ul></div></li>
+    <li><span class="n">6</span><div><span class="svc">summarizer · summarize</span><h3>Ringkasan untuk analis</h3>
+      <ul><li>Semua temuan dikumpulkan menjadi ringkasan terstruktur dan narasi dalam Bahasa Indonesia.</li>
+      <li>Narasi disusun <i>hanya</i> dari temuan, tidak dari dokumen, supaya tidak muncul klaim baru. Jika LLM tidak tersedia, narasi dibuat dari template.</li></ul></div></li>
+  </ol>
+</section>
+
+<section id="penilaian">
+  <h2>Cara menilai satu aturan</h2>
+  <p>Dua jalur penilaian. Jalur deterministik dipakai bila hasilnya bisa dihitung pasti, dan LLM judge dipakai untuk aturan yang perlu dibaca dan ditafsirkan.</p>
+  <div class="cols">
+    <div class="card"><h3>Deterministik</h3>
+      <p>Kode membandingkan nilai dokumen dengan nilai LC secara langsung, dengan normalisasi angka, tanggal, dan alias pelabuhan.</p>
+      <ul><li>Mata uang dan toleransi jumlah invoice</li><li>Nomor LC di invoice</li><li>Tanggal shipment B/L</li><li>Pelabuhan muat dan tujuan B/L</li><li>Periode presentasi</li></ul>
+      <p style="margin-top:10px">Keyakinan 1.0, dan bukti menunjuk ke field serta halamannya.</p></div>
+    <div class="card"><h3>LLM judge</h3>
+      <p>LLM (gpt-oss-120b di Amazon Bedrock) menerima satu aturan sekaligus beserta:</p>
+      <ul><li>teks aturan, kasus, kondisi tolak, dan pasal rujukan dari rule set;</li>
+      <li>nilai LC terkait dan field dokumen (field yang tidak grounded diberi tanda);</li>
+      <li>teks OCR dokumen, dan dokumen lain bila aturannya lintas dokumen;</li>
+      <li>teks pasal UCP/ISBP: pasal yang dirujuk aturan, ditambah dua pasal terdekat hasil pencarian vektor;</li>
+      <li>kalkulator untuk aturan berhitung, supaya angka tidak ditebak.</li></ul>
+      <p style="margin-top:10px">Jawabannya berupa status, alasan singkat, nilai yang dibandingkan, kutipan bukti, halaman, dan tingkat keyakinan.</p></div>
+  </div>
+  <h3 style="margin-top:28px">Pengaman sebelum status DISCREPANT dipakai</h3>
+  <div class="ladder" aria-label="Pengaman">
+    <div><i></i>Keyakinan LLM di bawah 0.6 → diturunkan menjadi NEEDS_REVIEW</div>
+    <div><i></i>Tanda tangan atau stempel tanpa pembacaan visual → NEEDS_REVIEW, tidak pernah DISCREPANT dari OCR teks saja</div>
+    <div><i></i>LLM tidak tersedia atau jawabannya tidak valid → NOT_CHECKED dengan pesan periksa manual</div>
+    <div><i class="h"></i>Teks dokumen dan LC diperlakukan sebagai data, bukan instruksi untuk LLM</div>
+  </div>
+</section>
+
+<section id="status">
+  <h2>Status temuan</h2>
+  <table class="stack">
+    <thead><tr><th>Status</th><th>Arti</th><th>Yang dilakukan analis</th></tr></thead>
+    <tbody>
+      <tr><td class="st">COMPLIANT</td><td>Dokumen memenuhi aturan. Data tidak harus identik, cukup tidak bertentangan.</td><td>Cukup ditinjau sekilas</td></tr>
+      <tr><td class="st d">DISCREPANT</td><td>Ada bukti jelas bahwa dokumen melanggar aturan atau bertentangan dengan LC.</td><td>Konfirmasi lewat bukti dan pasal yang ditautkan</td></tr>
+      <tr><td class="st">NEEDS_REVIEW</td><td>Bukti tidak cukup, hasil OCR meragukan, atau aturannya butuh penilaian manusia.</td><td>Periksa dokumen aslinya</td></tr>
+      <tr><td class="st">NOT_CHECKED</td><td>Aturan tidak berlaku, datanya tidak ada, atau layanan yang dibutuhkan tidak tersedia.</td><td>Periksa manual bila relevan</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:14px">Setiap temuan menyimpan nilai LC, nilai dokumen, kutipan dan halaman bukti, pasal rujukan, serta cara penilaiannya (deterministik atau LLM). Analis memberi keputusan akhir di halaman review, dan keputusan itu tercatat di audit.</p>
+</section>
+
+<section id="knowledge">
+  <h2>Knowledge berversi</h2>
+  <p>Aturan pemeriksaan, istilah dan kata kunci, katalog field SWIFT, data referensi, dan teks UCP 600 / ISBP 745 disimpan berversi di PostgreSQL dan dikelola service <code>knowledge</code>.</p>
+  <div class="cols">
+    <div class="card"><h3>Draft → disetujui → aktif</h3><p>Perubahan dibuat sebagai draft dan diedit per nilai di UI. Draft dicek dulu lewat tampilan perubahan, lalu disetujui dan diaktifkan. Versi yang sudah disetujui dikunci, sehingga koreksi selalu lewat versi baru.</p></div>
+    <div class="card"><h3>Job memakai versinya sendiri</h3><p>Setiap job mencatat versi aturan, data referensi, dan sumber UCP/ISBP yang aktif saat dibuat, dan memakainya sampai selesai. Hasil lama tetap bisa dijelaskan dengan versi aslinya.</p></div>
+    <div class="card"><h3>Teks pasal yang bisa dicari</h3><p>Teks UCP/ISBP disimpan per pasal atau paragraf bersama embedding (bge-m3, pgvector). LLM judge mendapat pasal yang relevan, bukan seluruh buku.</p></div>
+  </div>
+</section>
+
+<section id="batasan">
+  <h2>Batasan yang perlu diketahui</h2>
+  <div class="cols">
+    <div class="card"><ul>
+      <li>LLM hanya membaca teks. Tanda tangan, stempel, dan koreksi tulisan tangan hanya bisa dinilai bila OCRIA-1 aktif, dan tetap perlu dikonfirmasi analis.</li>
+      <li>Validasi otomatis saat ini mencakup Commercial Invoice, Bill of Lading, dan Certificate of Origin. Dokumen lain yang diminta LC diserahkan ke pemeriksaan manual.</li></ul></div>
+    <div class="card"><ul>
+      <li>PaddleOCR, Amazon Bedrock, dan layanan embedding harus bisa dijangkau. Tanpa OCR, dokumen hasil scan tidak bisa dibaca. Tanpa LLM, aturan non-deterministik menjadi NOT_CHECKED.</li>
+      <li>Sistem membantu examiner, bukan menggantikannya: keputusan akhir tetap di tangan analis.</li></ul></div>
+  </div>
+</section>
+
+<footer>Trade Machine · ringkasan arsitektur dan alur validasi · Desember 2026. Diagram dibuat dengan stack-diagram (ikon: svgl, Lucide, AWS Architecture Icons, PaddlePaddle).</footer>
+</div>
+<script>{
+  const tabs=[...document.querySelectorAll('[role=tab]')];
+  const pick=t=>{for(const x of tabs){const on=x===t;x.setAttribute('aria-selected',on);document.getElementById(x.getAttribute('aria-controls')).hidden=!on}};
+  tabs.forEach((t,i)=>{t.addEventListener('click',()=>pick(t));t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();pick(n)}})});
+  const theme=()=>{const a=document.documentElement.dataset.theme;const dark=a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    for(const img of document.querySelectorAll('figure img')){const b=img.getAttribute('src').replace('-dark','');img.src=dark?b.replace('.png','-dark.png'):b;img.previousElementSibling.srcset=img.src}};
+  theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+}</script>
+</body>
+</html>
