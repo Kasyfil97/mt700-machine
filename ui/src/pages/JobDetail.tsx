@@ -56,8 +56,8 @@ export default function JobDetail() {
           <Link to="/jobs" className="muted">← Riwayat</Link>
           <h1>{job.reference || `Pemeriksaan ${job.id.slice(0, 8)}`}</h1>
           <div className="muted small">
-            {fmtDate(job.created_at)} · oleh {job.created_by} · presentasi {job.presentation_date ?? "—"} · rule set{" "}
-            <span className="mono">{job.bundle_version}</span> · master data <span className="mono">{job.master_data_version}</span>
+            {fmtDate(job.created_at)} · oleh {job.created_by} · presentasi {job.presentation_date ?? "—"} · versi aturan{" "}
+            <span className="mono">{job.bundle_version}</span> · data referensi <span className="mono">{job.master_data_version}</span>
           </div>
         </div>
         <button disabled={running} onClick={() => api.rerun(id).then(() => window.location.reload())}>

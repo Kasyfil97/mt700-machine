@@ -44,7 +44,7 @@ def test_repo_kb_loads(kb: KBSnapshot) -> None:
     rs = kb.rule_set("2026.1")
     assert rs is not None
     assert set(rs.document_types) == SUPPORTED
-    assert kb.extraction.version == "2026.12.1"
+    assert kb.extraction.version == "2026.12.2"
     assert len(kb.content_sha256) == 64
 
 

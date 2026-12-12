@@ -145,11 +145,89 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const json = (body: unknown): RequestInit => ({
-  method: "POST",
+const json = (body: unknown, method = "POST"): RequestInit => ({
+  method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+
+const enc = encodeURIComponent;
+const qs = (params: Record<string, string | number | null | undefined>) => {
+  const q = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${k}=${enc(String(v))}`).join("&");
+  return q ? `?${q}` : "";
+};
+
+export type KbKind = "bundle" | "source" | "master_data";
+
+/** Service knowledge (/api/kb). Perubahan mengirim `revision` yang terakhir dilihat (409 bila basi). */
+export const kb = {
+  versions: () => request<KbVersions>("/api/kb/versions"),
+  active: () => request<KbVersions["active"]>("/api/kb/active"),
+  info: (kind: KbKind, v: string, code?: string) => request<any>(`/api/kb/${kind}/${enc(v)}/info${qs({ source_code: code })}`),
+  history: (kind: KbKind, v: string, code?: string) =>
+    request<any[]>(`/api/kb/${kind}/${enc(v)}/history${qs({ source_code: code })}`),
+  diff: (kind: KbKind, from: string, to: string, code?: string) =>
+    request<any>(`/api/kb/diff${qs({ kind, from_version: from, to_version: to, source_code: code })}`),
+  createDraft: (kind: KbKind, fromVersion: string, version: string, code?: string, description?: string) =>
+    request<any>("/api/kb/drafts", json({ kind, from_version: fromVersion, version, source_code: code, description })),
+  approve: (kind: KbKind, v: string, code?: string) => request<any>(`/api/kb/${kind}/${enc(v)}/approve`, json({ source_code: code })),
+  activate: (kind: KbKind, v: string, code?: string) => request<any>(`/api/kb/${kind}/${enc(v)}/activate`, json({ source_code: code })),
+  deleteDraft: (kind: KbKind, v: string, code?: string) =>
+    request<void>(`/api/kb/${kind}/${enc(v)}${qs({ source_code: code })}`, { method: "DELETE" }),
+  citations: (text: string) => request<any>(`/api/kb/citations${qs({ text })}`),
+
+  rules: (v: string) => request<any>(`/api/kb/bundles/${enc(v)}/rules`),
+  updateRule: (v: string, ruleset: string, id: string, values: Record<string, unknown>, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/rules/${enc(ruleset)}/${enc(id)}`, json({ values, revision }, "PUT")),
+  addRule: (v: string, ruleset: string, documentType: string, values: Record<string, unknown>, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/rules/${enc(ruleset)}`, json({ document_type: documentType, values, revision })),
+  deleteRule: (v: string, ruleset: string, id: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/rules/${enc(ruleset)}/${enc(id)}${qs({ revision })}`, { method: "DELETE" }),
+
+  tags: (v: string) => request<any>(`/api/kb/bundles/${enc(v)}/tags`),
+  updateTag: (v: string, mt: string, tag: string, name: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/tags/${enc(mt)}/${enc(tag)}`, json({ name, revision }, "PUT")),
+  addTag: (v: string, mt: string, tag: string, name: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/tags`, json({ message_type: mt, tag, name, revision })),
+  deleteTag: (v: string, mt: string, tag: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/tags/${enc(mt)}/${enc(tag)}${qs({ revision })}`, { method: "DELETE" }),
+
+  extraction: (v: string) => request<any>(`/api/kb/bundles/${enc(v)}/extraction`),
+  updateScalar: (v: string, file: string, key: string, value: unknown, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/extraction/${enc(file)}/scalars/${enc(key)}`, json({ value, revision }, "PUT")),
+  updateEntry: (v: string, file: string, coll: string, id: string, entry: unknown, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/extraction/${enc(file)}/${enc(coll)}/${enc(id)}`, json({ entry, revision }, "PUT")),
+  addEntry: (v: string, file: string, coll: string, entry: unknown, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/extraction/${enc(file)}/${enc(coll)}`, json({ entry, revision })),
+  deleteEntry: (v: string, file: string, coll: string, id: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/extraction/${enc(file)}/${enc(coll)}/${enc(id)}${qs({ revision })}`, { method: "DELETE" }),
+
+  rawFile: (v: string, path: string) => request<any>(`/api/kb/bundles/${enc(v)}/files/${path}`),
+  putRawFile: (v: string, path: string, content: string, revision: number) =>
+    request<any>(`/api/kb/bundles/${enc(v)}/files/${path}`, json({ content, revision }, "PUT")),
+
+  masterData: (v: string) => request<any>(`/api/kb/master-data/${enc(v)}`),
+  updateMaster: (v: string, cat: string, key: string, value: unknown, revision: number, newKey?: string) =>
+    request<any>(`/api/kb/master-data/${enc(v)}/entries/${enc(cat)}/${enc(key)}`, json({ value, revision, new_key: newKey }, "PUT")),
+  addMaster: (v: string, cat: string, key: string, value: unknown, revision: number) =>
+    request<any>(`/api/kb/master-data/${enc(v)}/entries`, json({ category: cat, key, value, revision })),
+  deleteMaster: (v: string, cat: string, key: string, revision: number) =>
+    request<any>(`/api/kb/master-data/${enc(v)}/entries/${enc(cat)}/${enc(key)}${qs({ revision })}`, { method: "DELETE" }),
+
+  chunks: (code: string, v: string, q = "", offset = 0) =>
+    request<any>(`/api/kb/sources/${enc(code)}/${enc(v)}/chunks${qs({ q, offset, limit: 50 })}`),
+  updateChunk: (code: string, v: string, id: number, values: unknown, revision: number) =>
+    request<any>(`/api/kb/sources/${enc(code)}/${enc(v)}/chunks/${id}`, json({ values, revision }, "PUT")),
+  addChunk: (code: string, v: string, values: unknown, revision: number) =>
+    request<any>(`/api/kb/sources/${enc(code)}/${enc(v)}/chunks`, json({ values, revision })),
+  deleteChunk: (code: string, v: string, id: number, revision: number) =>
+    request<any>(`/api/kb/sources/${enc(code)}/${enc(v)}/chunks/${id}${qs({ revision })}`, { method: "DELETE" }),
+
+  uploadBundle: (form: FormData) => request<any>("/api/kb/bundles", { method: "POST", body: form }),
+  uploadSource: (form: FormData) => request<any>("/api/kb/sources", { method: "POST", body: form }),
+  uploadMasterData: (form: FormData) => request<any>("/api/kb/master-data", { method: "POST", body: form }),
+};
 
 export const api = {
   listJobs: () => request<JobSummary[]>("/api/jobs"),
@@ -164,22 +242,6 @@ export const api = {
     request<{ review: Review | null }>(`/api/jobs/${jobId}/findings/${findingId}/review`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ verdict, note }),
     }),
-  kbVersions: () => request<KbVersions>("/api/admin/kb/versions"),
-  kbRules: (v: string) => request<any[]>(`/api/admin/kb/bundles/${encodeURIComponent(v)}/rules`),
-  kbDiff: (from: string, to: string) =>
-    request<any>(`/api/admin/kb/diff?from_version=${encodeURIComponent(from)}&to_version=${encodeURIComponent(to)}`),
-  kbCreateBundle: (form: FormData) => request<any>("/api/admin/kb/bundles", { method: "POST", body: form }),
-  kbCreateSource: (form: FormData) => request<any>("/api/admin/kb/sources", { method: "POST", body: form }),
-  kbCreateMasterData: (form: FormData) => request<any>("/api/admin/kb/master-data", { method: "POST", body: form }),
-  kbApprove: (kind: string, v: string, sourceCode?: string) =>
-    request<any>(`/api/admin/kb/${kind}/${encodeURIComponent(v)}/approve`, json({ source_code: sourceCode })),
-  kbActivate: (kind: string, v: string, sourceCode?: string) =>
-    request<any>(`/api/admin/kb/${kind}/${encodeURIComponent(v)}/activate`, json({ source_code: sourceCode })),
-  kbDelete: (kind: string, v: string, sourceCode?: string) =>
-    request<void>(
-      `/api/admin/kb/${kind}/${encodeURIComponent(v)}${sourceCode ? `?source_code=${encodeURIComponent(sourceCode)}` : ""}`,
-      { method: "DELETE" },
-    ),
   audit: () => request<any[]>("/api/admin/audit"),
 };
 

@@ -1,6 +1,6 @@
 """Seed knowledge ke PostgreSQL (berversi, idempoten).
 
-Contoh (dari root repo, atau di container: ``docker compose run --rm gateway python scripts/seed_knowledge.py``):
+Contoh (dari root repo, atau di container: ``docker compose exec knowledge python scripts/seed_knowledge.py``):
 
     python scripts/seed_knowledge.py --bundle-version 2026.12.1 --activate --approver "trade-ops"
 

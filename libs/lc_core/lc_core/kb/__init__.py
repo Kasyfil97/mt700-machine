@@ -12,6 +12,7 @@ from lc_core.kb.models import (
     RuleSet,
     RuleSetStamp,
     RuleSetStatus,
+    TagCatalog,
     normalize_applicable_rules,
 )
 from lc_core.kb.registry import KBRegistry
@@ -29,6 +30,7 @@ __all__ = [
     "RuleSetSelectionError",
     "RuleSetStamp",
     "RuleSetStatus",
+    "TagCatalog",
     "load_extraction",
     "load_kb",
     "load_rule_set",

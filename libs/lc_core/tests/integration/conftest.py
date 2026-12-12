@@ -13,6 +13,7 @@ import pytest
 from lc_core.config import Settings
 from lc_core.pdf import PdfWorkerPool, extract_pdf_sync, parse_layout
 from lc_core.swift import ParsedMessage, parse_messages
+from tests.tag_catalog import CATALOG
 
 SAMPLES_DIR = Path(__file__).resolve().parents[4] / "documents" / "Sampel Dokumen Eksplorasi"
 
@@ -39,5 +40,5 @@ def sample_messages() -> Iterator[dict[str, tuple[ParsedMessage, ...]]]:
         result = {}
         for sample_id, path in SAMPLE_PDFS.items():
             extracted = extract_pdf_sync(path.read_bytes(), settings, pool=pool)
-            result[sample_id] = parse_messages(parse_layout(extracted.pages).messages)
+            result[sample_id] = parse_messages(parse_layout(extracted.pages).messages, CATALOG)
     yield result

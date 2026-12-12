@@ -16,6 +16,7 @@ from lc_core.swift import (
     parse_message,
     validate_message_set,
 )
+from tests.tag_catalog import CATALOG
 from tests.unit.swift.synthetic import LC_NUMBER, block, message, mt700, mt701, mt707, mt708
 
 
@@ -28,7 +29,8 @@ def _code(exc: pytest.ExceptionInfo[MessageSetError]) -> str:
 
 def test_parse_message_uses_layout_type_and_sequence() -> None:
     parsed = parse_message(
-        SwiftMessage(type="MT701", sequence="2/2", lines=("27: Sequence of Total", "2/2", "20: Documentary Credit Number", "X"))
+        SwiftMessage(type="MT701", sequence="2/2", lines=("27: Sequence of Total", "2/2", "20: Documentary Credit Number", "X")),
+        CATALOG,
     )
     assert parsed.type == "MT701"
     assert parsed.sequence is not None and (parsed.sequence.number, parsed.sequence.total) == (2, 2)

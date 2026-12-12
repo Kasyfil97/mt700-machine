@@ -12,6 +12,7 @@ from pathlib import Path
 from lc_core.kb import ExtractionKnowledge, load_kb
 from lc_core.pdf import parse_layout
 from lc_core.swift import MessageBundle, ParsedMessage, parse_messages, validate_message_set
+from tests.tag_catalog import CATALOG
 
 SYNTHETIC_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic"
 REPO_KB_DIR = Path(__file__).resolve().parents[5] / "knowledge_base"
@@ -28,7 +29,7 @@ def load_text(name: str, *, number: int | None = None) -> str:
 
 
 def load_messages(name: str, *, number: int | None = None) -> tuple[ParsedMessage, ...]:
-    return parse_messages(parse_layout([load_text(name, number=number)]).messages)
+    return parse_messages(parse_layout([load_text(name, number=number)]).messages, CATALOG)
 
 
 def amendment(name: str, number: int = 1) -> tuple[ParsedMessage, ...]:

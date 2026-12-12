@@ -78,14 +78,26 @@ services:
     <<: *python-service
     build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: gateway}}
     command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    volumes:
-      - jobdata:/data
-      - ./bedrock_session.py:/app/vendor/bedrock_session.py:ro
-      - ./documents:/app/documents:ro   # sumber UCP/ISBP untuk seed (gitignored)
     ports:
       - "127.0.0.1:${TM_GATEWAY_PORT:-8080}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Knowledge management: baca/tulis knowledge berversi (rule, katalog tag, extraction KB,
+  # master data, sumber UCP/ISBP). Diakses UI lewat nginx /api/kb/*; port host untuk dev/docs.
+  knowledge:
+    <<: *python-service
+    build: {context: ., dockerfile: docker/python.Dockerfile, args: {SERVICE: knowledge}}
+    command: ["uvicorn", "knowledge.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./documents:/app/documents:ro   # sumber UCP/ISBP untuk seed (gitignored)
+    ports:
+      - "127.0.0.1:${TM_KNOWLEDGE_PORT:-8081}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/kb/health')"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -115,6 +127,7 @@ services:
     restart: unless-stopped
     depends_on:
       gateway: {condition: service_healthy}
+      knowledge: {condition: service_healthy}
     ports:
       - "127.0.0.1:${TM_UI_PORT:-3000}:80"
 

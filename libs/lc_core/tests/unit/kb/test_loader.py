@@ -309,6 +309,27 @@ items:
         ("rulesets/2026.1/packing.yaml", _ITEM.format(id="Z").replace("INVOICE", "UNKNOWN_DOC"), "tidak ada di knowledge ekstraksi"),
         # rule set tanpa file dokumen
         ("rulesets/2027.1/manifest.yaml", 'version: "2027.1"\nstatus: retired\napplicable_rules: [X]\n', "tidak punya file dokumen"),
+        # source_tags rule harus ada di katalog tag MT700
+        (
+            "rulesets/2026.1/invoice.yaml",
+            "document_type: INVOICE\nitems:\n  - id: A\n    item: x\n    source_tags: [\"99Z\"]\n    mandatory: true\n"
+            "    check_type: t\n    rule_text: {tidak_disebut: x, disebut: y}\n    disusun_manual: true\n",
+            "tidak ada di katalog tag MT700",
+        ),
+        # katalog tag wajib mencakup semua jenis pesan yang didukung
+        ("extraction/tag_catalog.yaml", 'message_types:\n  MT700: {"20": Documentary Credit Number}\n', "katalog tag tanpa jenis pesan"),
+        # katalog tag: jenis pesan yang tidak didukung kode
+        (
+            "extraction/tag_catalog.yaml",
+            'message_types:\n  MT700: {"20": A}\n  MT701: {"20": A}\n  MT707: {"20": A}\n  MT708: {"20": A}\n  MT799: {"20": A}\n',
+            "jenis pesan tidak didukung",
+        ),
+        # katalog tag: format tag salah
+        (
+            "extraction/tag_catalog.yaml",
+            'message_types:\n  MT700: {"2X0": A}\n  MT701: {"20": A}\n  MT707: {"20": A}\n  MT708: {"20": A}\n',
+            "String should match pattern",
+        ),
         # pola: phrase dan regex bersamaan
         ("extraction/patterns.yaml", "semua_dokumen:\n  - {id: a, phrase: X, regex: Y}\n", "tepat satu dari phrase atau regex"),
         # pola dokumen tanpa document_type

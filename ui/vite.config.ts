@@ -5,6 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { "/api": process.env.VITE_API_TARGET ?? "http://localhost:8080" },
+    proxy: {
+      "/api/kb": process.env.VITE_KB_TARGET ?? "http://localhost:8081",
+      "/api": process.env.VITE_API_TARGET ?? "http://localhost:8080",
+    },
   },
 });

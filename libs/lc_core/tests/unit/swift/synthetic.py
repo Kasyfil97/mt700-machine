@@ -9,6 +9,7 @@ from collections.abc import Iterable
 
 from lc_core.pdf.layout import SwiftMessage
 from lc_core.swift import ParsedMessage, parse_message
+from tests.tag_catalog import CATALOG
 
 LC_NUMBER = "SYNLC0001"
 
@@ -19,7 +20,7 @@ def block(tag: str, name: str, *values: str) -> list[str]:
 
 def message(type_: str, blocks: Iterable[list[str]], sequence: str | None = None) -> ParsedMessage:
     lines = [line for b in blocks for line in b]
-    return parse_message(SwiftMessage(type=type_, sequence=sequence, lines=tuple(lines)))
+    return parse_message(SwiftMessage(type=type_, sequence=sequence, lines=tuple(lines)), CATALOG)
 
 
 def mt700(*extra: list[str], total: int = 1, number: str = LC_NUMBER, issue: str = "260910") -> ParsedMessage:

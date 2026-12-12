@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Annotated, Literal, Self
 
+from lc_core.swift.fields import SUPPORTED_MESSAGE_TYPES
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -470,13 +471,36 @@ class PromptCatalog(KBModel):
         return None
 
 
+class TagCatalog(KBModel):
+    """``extraction/tag_catalog.yaml``: tag SWIFT → nama resmi field, per jenis pesan."""
+
+    message_types: dict[str, dict[SwiftTag, NonEmptyStr]]
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        types = set(self.message_types)
+        missing = sorted(set(SUPPORTED_MESSAGE_TYPES) - types)
+        if missing:
+            raise ValueError(f"katalog tag tanpa jenis pesan {missing}")
+        unknown = sorted(types - set(SUPPORTED_MESSAGE_TYPES))
+        if unknown:
+            raise ValueError(f"jenis pesan tidak didukung di katalog tag: {unknown}")
+        empty = [mt for mt, tags in self.message_types.items() if not tags]
+        if empty:
+            raise ValueError(f"katalog tag kosong untuk {empty}")
+        return self
+
+    def tags(self, message_type: str) -> dict[str, str]:
+        return self.message_types.get(message_type.upper(), {})
+
+
 class ExtractionStamp(KBModel):
     version: str
     content_sha256: str
 
 
 class ExtractionKnowledge(KBModel):
-    """Satu versi knowledge ekstraksi (gabungan enam file di ``extraction/``)."""
+    """Satu versi knowledge ekstraksi (gabungan tujuh file di ``extraction/``)."""
 
     manifest: ExtractionManifest
     documents: DocumentCatalog
@@ -484,10 +508,15 @@ class ExtractionKnowledge(KBModel):
     patterns: PatternSet
     normalization: Normalization
     prompts: PromptCatalog
+    tag_catalog: TagCatalog
     content_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        mt700 = self.tag_catalog.tags("MT700")
+        for p in self.patterns.rujukan_tag:
+            if p.tag is not None and p.tag not in mt700:
+                raise ValueError(f"pola '{p.id}': tag {p.tag} tidak ada di katalog tag MT700")
         known = {d.code: d for d in self.documents.document_types}
         for s in self.synonyms.synonyms:
             if s.document_type not in known:
@@ -544,6 +573,7 @@ class KBSnapshot(KBModel):
             raise ValueError(f"versi rule set ganda: {dup}")
         catalog = self.extraction.documents
         disebut_ids = {p.id for p in self.extraction.patterns.disebut_khusus}
+        mt700_tags = self.extraction.tag_catalog.tags("MT700")
         for rs in self.rule_sets:
             for doc in rs.documents:
                 known = catalog.get(doc.document_type)
@@ -556,6 +586,11 @@ class KBSnapshot(KBModel):
                         f"rule set {rs.version}: jenis dokumen '{doc.document_type}' ditandai tidak didukung"
                     )
                 for item in doc.items:
+                    bad_tags = [t for t in item.source_tags if t not in mt700_tags]
+                    if bad_tags:
+                        raise ValueError(
+                            f"rule set {rs.version}, item '{item.id}': source_tags {bad_tags} tidak ada di katalog tag MT700"
+                        )
                     unknown = [pid for pid in item.disebut_khusus_patterns if pid not in disebut_ids]
                     if unknown:
                         raise ValueError(

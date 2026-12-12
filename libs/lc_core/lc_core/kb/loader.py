@@ -44,6 +44,7 @@ from lc_core.kb.models import (
     RuleSet,
     RuleSetManifest,
     SynonymTable,
+    TagCatalog,
 )
 
 RULESETS_DIR = "rulesets"
@@ -58,6 +59,7 @@ EXTRACTION_FILES: dict[str, tuple[str, type[BaseModel]]] = {
     "patterns": ("patterns.yaml", PatternSet),
     "normalization": ("normalization.yaml", Normalization),
     "prompts": ("prompts.yaml", PromptCatalog),
+    "tag_catalog": ("tag_catalog.yaml", TagCatalog),
 }
 
 M = TypeVar("M", bound=BaseModel)
@@ -212,7 +214,7 @@ def load_rule_set(directory: Path) -> RuleSet:
 
 
 def load_extraction(directory: Path) -> ExtractionKnowledge:
-    """Muat knowledge ekstraksi dari ``extraction/``. Keenam file wajib ada, tidak boleh ada file lain."""
+    """Muat knowledge ekstraksi dari ``extraction/``. Ketujuh file wajib ada, tidak boleh ada file lain."""
     directory = Path(directory)
     files = {p.name: p for p in _yaml_files(directory)}
     expected = {name for name, _ in EXTRACTION_FILES.values()}

@@ -58,9 +58,9 @@ async def _extract_one(index: int, data: bytes, settings: Settings, pool: PdfWor
         raise
 
 
-def _messages_of(index: int, extracted: ExtractedPdf) -> tuple[ParsedMessage, ...]:
+def _messages_of(index: int, extracted: ExtractedPdf, snapshot: KBSnapshot) -> tuple[ParsedMessage, ...]:
     try:
-        return parse_messages(parse_layout(extracted.pages).messages)
+        return parse_messages(parse_layout(extracted.pages).messages, snapshot.extraction.tag_catalog.message_types)
     except ServiceError as exc:
         exc.extra.setdefault(FILE_INDEX_KEY, index)
         raise
@@ -75,7 +75,7 @@ def _build_contract(
 ) -> EffectiveLcContract:
     messages: list[ParsedMessage] = []
     for index, pdf in enumerate(extracted):
-        messages.extend(_messages_of(index, pdf))
+        messages.extend(_messages_of(index, pdf, snapshot))
     bundle = validate_message_set(messages)
     knowledge = snapshot.extraction
     candidate_set = build_candidates(

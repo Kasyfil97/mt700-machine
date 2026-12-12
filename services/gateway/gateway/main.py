@@ -1,13 +1,14 @@
-"""Gateway API: upload dokumen, status job, hasil validasi, dan admin knowledge."""
+"""Gateway API: upload dokumen, status job, hasil validasi, review analis, dan audit.
+
+Knowledge (rule, katalog tag, master data, sumber UCP/ISBP) dikelola service ``knowledge``.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import logging
 import uuid
-import zipfile
 from datetime import UTC, datetime
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -16,13 +17,11 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import Body, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import Response
-from ruamel.yaml import YAML
 
 from tm_common import jobs, storage
 from tm_common.config import get_settings
 from tm_common.db import Jsonb, mongo, pg_execute, pg_fetchall
 from tm_common.kb import repo
-from tm_common.kb.repo import KnowledgeError
 from tm_common.logging_setup import setup_logging
 from tm_common.queue import Q_ORCHESTRATOR, arq_pool
 from tm_common.schemas import SUPPORTED_DOC_TYPES
@@ -73,11 +72,6 @@ async def _read_pdf(upload: UploadFile) -> bytes:
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"status": "ok"}
-
-
-@app.get("/api/kb/active")
-def kb_active() -> dict[str, Any]:
-    return repo.active_versions()
 
 
 @app.post("/api/jobs", status_code=201)
@@ -247,155 +241,8 @@ async def rerun(job_id: uuid.UUID) -> dict[str, Any]:
 
 
 # ======================================================================================
-# Admin knowledge
+# Audit (knowledge dikelola service knowledge: /api/kb/*)
 # ======================================================================================
-
-
-def _kb_error(exc: KnowledgeError) -> HTTPException:
-    return HTTPException(422, str(exc))
-
-
-@app.get("/api/admin/kb/versions")
-def kb_versions() -> dict[str, Any]:
-    return {**repo.list_versions(), "active": repo.active_versions()}
-
-
-@app.get("/api/admin/kb/bundles/{version}/rules")
-def kb_rules(version: str) -> list[dict[str, Any]]:
-    return repo.rules_for(version)
-
-
-@app.get("/api/admin/kb/bundles/{version}/files")
-def kb_bundle_files(version: str) -> dict[str, str]:
-    try:
-        return repo.bundle_files(version)
-    except KnowledgeError as exc:
-        raise HTTPException(404, str(exc)) from exc
-
-
-@app.get("/api/admin/kb/diff")
-def kb_diff(from_version: str, to_version: str) -> dict[str, Any]:
-    return repo.diff_bundles(from_version, to_version)
-
-
-@app.post("/api/admin/kb/bundles", status_code=201)
-async def kb_create_bundle(
-    version: Annotated[str, Form()],
-    files: Annotated[list[UploadFile], File(description="YAML pengganti, atau satu ZIP folder knowledge_base")],
-    paths: Annotated[str | None, Form(description='JSON list path tujuan per file, mis. ["rulesets/2026.1/invoice.yaml"]')] = None,
-    base_version: Annotated[str | None, Form(description="versi dasar; file yang tidak diganti diambil dari sini")] = None,
-    description: Annotated[str | None, Form()] = None,
-    x_user: Annotated[str | None, Header(alias="X-User")] = None,
-) -> dict[str, Any]:
-    """Buat versi bundle baru (draft) dari ZIP penuh atau dari versi dasar + file pengganti."""
-    bundle: dict[str, str] = {}
-    if base_version:
-        try:
-            bundle.update(repo.bundle_files(base_version))
-        except KnowledgeError as exc:
-            raise _kb_error(exc) from exc
-    targets: list[str | None] = [None] * len(files)
-    if paths:
-        try:
-            parsed = json.loads(paths)
-        except json.JSONDecodeError as exc:
-            raise HTTPException(400, "paths harus JSON list") from exc
-        if not isinstance(parsed, list) or len(parsed) != len(files):
-            raise HTTPException(400, "paths harus sepanjang jumlah file")
-        targets = parsed
-    for upload, target in zip(files, targets, strict=True):
-        data = await upload.read(10 * 1024 * 1024)
-        name = upload.filename or ""
-        if name.lower().endswith(".zip"):
-            with zipfile.ZipFile(io.BytesIO(data)) as zf:
-                for info in zf.infolist():
-                    if info.is_dir() or not info.filename.endswith((".yaml", ".yml")):
-                        continue
-                    parts = info.filename.split("/")
-                    # terima ZIP berisi folder knowledge_base/ maupun langsung rulesets/ & extraction/
-                    while parts and parts[0] not in repo.BUNDLE_SUBDIRS:
-                        parts = parts[1:]
-                    if parts:
-                        bundle["/".join(parts)] = zf.read(info).decode("utf-8")
-            continue
-        if not target:
-            raise HTTPException(400, f"path tujuan untuk {name} wajib diisi (mis. rulesets/2026.1/invoice.yaml)")
-        bundle[target] = data.decode("utf-8")
-    try:
-        row = repo.create_bundle_version(version, bundle, description=description, actor=_actor(x_user))
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-    diff = repo.diff_bundles(base_version, version) if base_version else None
-    return {"version": row["version"], "status": row["status"], "created": row["created"], "diff": diff}
-
-
-@app.post("/api/admin/kb/sources", status_code=201)
-def kb_create_source(
-    source_code: Annotated[str, Form()],
-    version: Annotated[str, Form()],
-    title: Annotated[str, Form()],
-    file: Annotated[UploadFile, File()],
-    x_user: Annotated[str | None, Header(alias="X-User")] = None,
-) -> dict[str, Any]:
-    data = file.file.read(50 * 1024 * 1024)
-    if not data.startswith(b"%PDF-"):
-        raise HTTPException(400, "sumber harus PDF")
-    try:
-        row = repo.create_source_version(source_code, version, title, data, file_name=file.filename,
-                                         actor=_actor(x_user))
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-    return {"source_code": row["source_code"], "version": row["version"], "status": row["status"],
-            "created": row["created"], "chunks": row.get("chunks")}
-
-
-@app.post("/api/admin/kb/master-data", status_code=201)
-async def kb_create_master_data(
-    file: Annotated[UploadFile, File(description="YAML berisi version, description, data")],
-    x_user: Annotated[str | None, Header(alias="X-User")] = None,
-) -> dict[str, Any]:
-    try:
-        doc = YAML(typ="safe").load((await file.read(5 * 1024 * 1024)).decode("utf-8"))
-        version, data = str(doc["version"]), doc["data"]
-        if not isinstance(data, dict):
-            raise ValueError
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(400, "YAML master data harus memuat 'version' dan 'data' (mapping)") from exc
-    try:
-        row = repo.create_master_data_version(version, data, description=doc.get("description"), actor=_actor(x_user))
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-    return {"version": row["version"], "status": row["status"], "created": row["created"]}
-
-
-@app.post("/api/admin/kb/{kind}/{version}/approve")
-def kb_approve(kind: repo.Kind, version: str, body: Annotated[dict[str, Any], Body()] = None,  # type: ignore[assignment]
-               x_user: Annotated[str | None, Header(alias="X-User")] = None) -> dict[str, Any]:
-    body = body or {}
-    try:
-        return repo.approve(kind, version, body.get("approver") or _actor(x_user), source_code=body.get("source_code"))
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-
-
-@app.post("/api/admin/kb/{kind}/{version}/activate")
-def kb_activate(kind: repo.Kind, version: str, body: Annotated[dict[str, Any], Body()] = None,  # type: ignore[assignment]
-                x_user: Annotated[str | None, Header(alias="X-User")] = None) -> dict[str, Any]:
-    body = body or {}
-    try:
-        return repo.activate(kind, version, _actor(x_user), source_code=body.get("source_code"))
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-
-
-@app.delete("/api/admin/kb/{kind}/{version}", status_code=204)
-def kb_delete(kind: repo.Kind, version: str, source_code: str | None = None,
-              x_user: Annotated[str | None, Header(alias="X-User")] = None) -> Response:
-    try:
-        repo.delete_draft(kind, version, _actor(x_user), source_code=source_code)
-    except KnowledgeError as exc:
-        raise _kb_error(exc) from exc
-    return Response(status_code=204)
 
 
 @app.get("/api/admin/audit")

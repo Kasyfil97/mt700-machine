@@ -23,7 +23,7 @@ export default function Jobs() {
       ) : (
         <table className="table">
           <thead>
-            <tr><th>Dibuat</th><th>Referensi</th><th>Oleh</th><th>File</th><th>Status</th><th>Temuan</th><th>Rule set</th></tr>
+            <tr><th>Dibuat</th><th>Referensi</th><th>Oleh</th><th>File</th><th>Status</th><th>Temuan</th><th>Versi aturan</th></tr>
           </thead>
           <tbody>
             {jobs.map((j) => (

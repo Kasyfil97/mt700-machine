@@ -25,6 +25,7 @@ from lc_core.swift.fields import (
     FLAG_TAG_TIDAK_DIKENAL,
     SUPPORTED_MESSAGE_TYPES,
     SwiftField,
+    TagCatalogMap,
     parse_fields,
 )
 from lc_core.swift.normalize import (
@@ -96,8 +97,9 @@ class ParsedMessage:
         return tuple(f.tag for f in self.fields if FLAG_TAG_TIDAK_DIKENAL in f.flags)
 
 
-def parse_message(message: SwiftMessage) -> ParsedMessage:
-    parsed = parse_fields(message.lines, message.type)
+def parse_message(message: SwiftMessage, catalog: TagCatalogMap) -> ParsedMessage:
+    """``catalog``: katalog tag knowledge base (``snapshot.extraction.tag_catalog.message_types``)."""
+    parsed = parse_fields(message.lines, message.type, catalog)
     flags = (FLAG_BARIS_SEBELUM_FIELD,) if parsed.leading_lines else ()
     return ParsedMessage(
         type=message.type.upper(),
@@ -108,8 +110,8 @@ def parse_message(message: SwiftMessage) -> ParsedMessage:
     )
 
 
-def parse_messages(messages: Iterable[SwiftMessage]) -> tuple[ParsedMessage, ...]:
-    return tuple(parse_message(m) for m in messages)
+def parse_messages(messages: Iterable[SwiftMessage], catalog: TagCatalogMap) -> tuple[ParsedMessage, ...]:
+    return tuple(parse_message(m, catalog) for m in messages)
 
 
 # --- identitas -----------------------------------------------------------------------
