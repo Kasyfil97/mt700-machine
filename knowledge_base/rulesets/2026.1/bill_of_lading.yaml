@@ -1,0 +1,396 @@
+# Rule set 2026.1 — Bill of Lading (bukan charter party)
+#
+# Disusun dari sheet "Rules" spreadsheet Mapping Rules BRI (judul "Bill of Ladding", baris 24).
+# Draf awal dibuat dengan scripts/draft_mapping_from_xlsx.py lalu dikurasi manual.
+#
+# Arti field:
+#   rule_text.tidak_disebut  kolom "Not specifically mentioned in LC"
+#   rule_text.disebut        kolom "Specifically mentioned in LC"
+#   reject_condition         kolom "To be rejected"
+#   source_tags              tag MT700 sumber nilai (kolom "Field in LC" tanpa awalan F)
+#   disebut_khusus_patterns  pola di extraction/patterns.yaml (kategori disebut_khusus) yang,
+#                            jika cocok di klausul 46A dokumen ini atau klausul 47A yang berlaku
+#                            untuknya, memilih teks "disebut"
+#   source_row               baris sumber di sheet "Rules"
+#   disusun_manual: true     sitasi pasal dan/atau tag disusun manual sebagai draf; wajib
+#                            direview trade ops sebelum rule set berstatus approved
+#
+# Jika salah satu kolom aturan kosong di spreadsheet, teksnya disalin dari kolom lain
+# (aturan umum berlaku untuk kedua kasus) atau disusun manual; keduanya dicatat di komentar item.
+
+document_type: BILL_OF_LADING
+items:
+  - id: BL-TITLE
+    # Rules!24
+    item: "Title"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: judul_dokumen
+    rule_text:
+      tidak_disebut: |-
+        - Bill of Lading
+        - Marine Bill of Lading
+        - Ocean Bill of Lading
+        - Port-to-Port Bill of Lading
+        - atau nama lain yang memiliki fungsi dan sama
+      disebut: |-
+        - Bill of Lading
+        - Marine Bill of Lading
+        - Ocean Bill of Lading
+        - Port-to-Port Bill of Lading
+        - atau nama lain yang memiliki fungsi dan sama
+    reject_condition: "- Tidak boleh menunjukkan indikasi Charter Party"
+    citation: "UCP 600 art. 20(a)(vi); ISBP 745 E1, E2"
+    source_row: {sheet: Rules, row: 24}
+    disusun_manual: true
+  - id: BL-ISSUER
+    # Rules!25 (lanjutan baris 26)
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; syarat penerbit (mis. forwarder B/L) ada di 46A/47A
+    item: "Penerbit"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: penerbit
+    rule_text:
+      tidak_disebut: |-
+        - The carrier (pengangkut) atau agen yang ditunjuk atas nama carrier
+        - Master/Captain (Nakhoda/Kapten Kapal) atau agen yang ditunjuk atas nama master
+      disebut: "Apabila dalam LC disebutkan \"Freight Forwarder's Bill of Lading is acceptable\" atay \"House Bill of Lading is acceptable\" maka bill of lading dapat ditandatangani oleh pihak penerbit atau carrier"
+    disebut_khusus_patterns: [forwarder_bl_diterima]
+    reject_condition: "- Entitas lainnya yang tidak disebutkan di LC/SKBDN"
+    citation: "UCP 600 art. 14(l), 20(a)(i); ISBP 745 E3, E4"
+    source_row: {sheet: Rules, row: 25}
+    disusun_manual: true
+  - id: BL-SIGNATURE
+    # Rules!27 (lanjutan baris 28, 29, 30, 31, 32, 33)
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; syarat tanda tangan khusus ada di 46A/47A
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Tandatangan/Signature"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: tanda_tangan
+    rule_text:
+      tidak_disebut: |-
+        1. Hanya dapat dilakukan oleh:
+        - Carrier
+        - Master/Captain (Nakhoda/Kapten Kapal)
+        - Agen yang yang bertindak untuk Carrier/Master
+        2. Apabila di tanda tangan oleh Carrier maka harus menunjukan bahwa pihak tersebut merupakan Carrier.
+        3. Branch dari Carrier dapat dianggap sebagai Carrier
+        4. Apabila di tanda tangan oleh Agen, maka harus menunjukkan bahwa pihak tersebut merupakan agen dari carrier
+        5. Apabila di tanda tangan oleh Master/Captain, harus menunjukan bahwa pihak tersebut merupakan Master/Captain
+        6. Apabila ditandatangan oleh Master/Captain maka dapat disertai dengan stempel yang mencantumkan nama kapal/vessel.
+        7. Apabila di tanda tangan oleh Agen untk Master/Captain, harus menunjukkan pihak tersebut merupakan Agen untuk Master/Captain
+      disebut: |-
+        1. Hanya dapat dilakukan oleh:
+        - Carrier
+        - Master/Captain (Nakhoda/Kapten Kapal)
+        - Agen yang yang bertindak untuk Carrier/Master
+        2. Apabila di tanda tangan oleh Carrier maka harus menunjukan bahwa pihak tersebut merupakan Carrier.
+        3. Branch dari Carrier dapat dianggap sebagai Carrier
+        4. Apabila di tanda tangan oleh Agen, maka harus menunjukkan bahwa pihak tersebut merupakan agen dari carrier
+        5. Apabila di tanda tangan oleh Master/Captain, harus menunjukan bahwa pihak tersebut merupakan Master/Captain
+        6. Apabila ditandatangan oleh Master/Captain maka dapat disertai dengan stempel yang mencantumkan nama kapal/vessel.
+        7. Apabila di tanda tangan oleh Agen untk Master/Captain, harus menunjukkan pihak tersebut merupakan Agen untuk Master/Captain
+    reject_condition: "- Bill of Ladding di terbitkan entitas selain 3 entitas yang diperbolehkan."
+    citation: "UCP 600 art. 20(a)(i); ISBP 745 E5"
+    source_row: {sheet: Rules, row: 27}
+    disusun_manual: true
+  - id: BL-SHIPPED-ON-BOARD
+    # Rules!34 (lanjutan baris 35)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Shipped on board"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: on_board
+    rule_text:
+      tidak_disebut: |-
+        Tertulis "shipped on board"
+        Sebutan lain yang ekuivalen:
+        - Shipped in apparent good order
+        - Laden on board
+        - Clean on board
+      disebut: |-
+        Tertulis "shipped on board"
+        Sebutan lain yang ekuivalen:
+        - Shipped in apparent good order
+        - Laden on board
+        - Clean on board
+    citation: "UCP 600 art. 20(a)(ii); ISBP 745 E7"
+    source_row: {sheet: Rules, row: 34}
+    disusun_manual: true
+  - id: BL-SHIPMENT-DATE
+    # Rules!36 (lanjutan baris 37)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Tanggal Pengiriman"
+    source_tags: ["44C"]
+    mandatory: true
+    check_type: tanggal_pengiriman
+    rule_text:
+      tidak_disebut: |-
+        Apabila tertulis "Shipped on board" maka tanggal penerbitan dapat dianggap sebagai tanggal pengiriman, kecuali terdapat notasi on board terpisah yang diberi tanggal
+        Jika BL memuat indikasi "intended vessel", maka notasi on board perlu mengindikasikan tanggal pengiriman dan nama kapal yang sebenarnya
+      disebut: |-
+        Apabila tertulis "Shipped on board" maka tanggal penerbitan dapat dianggap sebagai tanggal pengiriman, kecuali terdapat notasi on board terpisah yang diberi tanggal
+        Jika BL memuat indikasi "intended vessel", maka notasi on board perlu mengindikasikan tanggal pengiriman dan nama kapal yang sebenarnya
+    citation: "UCP 600 art. 20(a)(ii); ISBP 745 E6(a)"
+    source_row: {sheet: Rules, row: 36}
+    disusun_manual: true
+  - id: BL-RECEIPT-AND-LOADING
+    # Rules!38 (lanjutan baris 39)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Place of receipt & Place of loading"
+    source_tags: ["44C", "44A", "44E"]
+    mandatory: false
+    condition: "Berlaku jika B/L menunjukkan place of receipt yang berbeda dari port of loading atau indikasi pre-carriage."
+    check_type: on_board
+    rule_text:
+      tidak_disebut: |-
+        Apabila place of receipt dan port of loading berbeda dan tidak terdapat indikasi pre-carriage maka:
+        - jika dipra-cetak "shipped on board" maka tanggal penerbitan dianggap tanggal pengiriman, dan tidak perlu notasi on board
+        - jika dipra-cetak "received for shipment" maka disyaratkan suatu notasi on board yang bertanggal dan tanggal notasi tersebut dianggap sebagai tanggal pengiriman
+        Apabila place of receipt dan port of loading berbeda dan terdapat indikasi pre-carriage maka:
+        - jika dipra-cetak "shipped on board" maupun "received for shipment" maka disyaratkan suatu notasi on board yang bertanggal dan mengindikasikan nama vessel/kapal dan port of loading sesuai LC, tanggal notasi on board tersebut dianggap sebagai tanggal pengiriman
+      disebut: |-
+        Apabila place of receipt dan port of loading berbeda dan tidak terdapat indikasi pre-carriage maka:
+        - jika dipra-cetak "shipped on board" maka tanggal penerbitan dianggap tanggal pengiriman, dan tidak perlu notasi on board
+        - jika dipra-cetak "received for shipment" maka disyaratkan suatu notasi on board yang bertanggal dan tanggal notasi tersebut dianggap sebagai tanggal pengiriman
+        Apabila place of receipt dan port of loading berbeda dan terdapat indikasi pre-carriage maka:
+        - jika dipra-cetak "shipped on board" maupun "received for shipment" maka disyaratkan suatu notasi on board yang bertanggal dan mengindikasikan nama vessel/kapal dan port of loading sesuai LC, tanggal notasi on board tersebut dianggap sebagai tanggal pengiriman
+    citation: "ISBP 745 E6(b), E6(c)"
+    source_row: {sheet: Rules, row: 38}
+    disusun_manual: true
+  - id: BL-PORT-OF-LOADING
+    # Rules!40 (lanjutan baris 41, 42)
+    item: "Port of loading"
+    source_tags: ["44A", "44E"]
+    mandatory: true
+    check_type: pelabuhan
+    rule_text:
+      tidak_disebut: |-
+        - Ditulis sesuai dengan port of loading di LC
+        - Port of loading dapat ditulis di place of receipt namun harus mencantumkan tanggal on board dan nama vessel/kapal sesuai dengan place of receipt
+        Apabila BL mengindikasikan lebih dari satu port of loading, maka harus terdapat notasi on board beserta tanggal untuk masing-masing port of loading
+        Jika BL tidak mengindikasikan port of loading sesuai dengan port of loading dalam LC, atau memuat indikasi "intended", maka notasi on board perlu mengindikasikan port of loading sesuai dengan LC, tanggal pengiriman, dan nama kapal. Hal ini berlaku untuk BL yang telah termuat nama kapal dalam pra cetaknya.
+      disebut: |-
+        Port of loading harus sesuai dengan LC, namun apabila di LC dicantumkan nama negara, maka nama negara tidak perlu disebutkan
+        Apabila di LC disebutkan wilayah geografis atau beberapa port of loading maka BL harus menunjukkan port of loading yang sebenarnya dalam wilayah geografis tersebut atau salah satu pelabuhan yang disebutkan di LC, tanpa perlu mencantumkan wilayah geografis
+    citation: "UCP 600 art. 20(a)(iii); ISBP 745 E6(e)-(h)"
+    source_row: {sheet: Rules, row: 40}
+    disusun_manual: true
+  - id: BL-PORT-OF-DISCHARGE
+    # Rules!43 (lanjutan baris 44)
+    item: "Port of discharge"
+    source_tags: ["44F", "44B"]
+    mandatory: true
+    check_type: pelabuhan
+    rule_text:
+      tidak_disebut: |-
+        Nama port of discharge sesuai syarat LC harus muncul di field port of discharge pada bill of lading
+        Dapat ditulis pada "place of final destination" apabila terdapat notasi yang menunjukkan bahwa place of destination adalah port of discharge
+      disebut: |-
+        Port of discharge harus sesuai dengan LC, namun apabila di LC dicantumkan nama negara, maka nama negara tidak perlu disebutkan
+        Apabila di LC disebutkan wilayah geografis atau beberapa port of discharge maka BL harus menunjukkan port of discharge yang sebenarnya dalam wilayah geografis tersebut atau salah satu pelabuhan yang disebutkan di LC, tanpa perlu mencantumkan wilayah geografis
+    citation: "UCP 600 art. 20(a)(iii); ISBP 745 E8-E10"
+    source_row: {sheet: Rules, row: 43}
+    disusun_manual: true
+  - id: BL-ORIGINALS
+    # Rules!45 (lanjutan baris 46)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    # catatan: kolom "To be rejected" baris 46 berisi "a" (diabaikan sebagai salah ketik)
+    item: "Original bill of lading"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: jumlah_original
+    rule_text:
+      tidak_disebut: |-
+        Bill of lading harus menunjukkan jumlah dokumen asli yang diterbitkan
+        Istilah yang dapat menunjukkan dokumen asli:
+        - first original
+        - second original
+        - third original
+        - original
+        - duplicate
+        - triplicate
+      disebut: |-
+        Bill of lading harus menunjukkan jumlah dokumen asli yang diterbitkan
+        Istilah yang dapat menunjukkan dokumen asli:
+        - first original
+        - second original
+        - third original
+        - original
+        - duplicate
+        - triplicate
+    citation: "UCP 600 art. 20(a)(iv); ISBP 745 E11"
+    source_row: {sheet: Rules, row: 45}
+    disusun_manual: true
+  - id: BL-CONSIGNEE
+    # Rules!47 (lanjutan baris 48, 49)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Consignee"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: consignee
+    rule_text:
+      tidak_disebut: |-
+        Apabila LC mensyaratkan consignee barang ke suatu entitas yang disebutkan namanya (misal "consigned to (nama entitas)"), bukan dengan "to order" atau "to order of", maka sebelum nama entitas tersebut tidak boleh memuat "to order" atau "to order of"
+        Apabila "to order" atau "to order of the shipper" maka harus diendorse oleh shipper, adapun dilakukan pihak lain dapat dilakukan dengan ketentuan endorsement dibuat untuk/atas nama shipper
+        Apabila LC mensyaratkan consignee barang ke "to order of (nama entitas)" maka tidak berarti barang langsung consigned ke entitas yang disebutkan namanya tersebut
+      disebut: |-
+        Apabila LC mensyaratkan consignee barang ke suatu entitas yang disebutkan namanya (misal "consigned to (nama entitas)"), bukan dengan "to order" atau "to order of", maka sebelum nama entitas tersebut tidak boleh memuat "to order" atau "to order of"
+        Apabila "to order" atau "to order of the shipper" maka harus diendorse oleh shipper, adapun dilakukan pihak lain dapat dilakukan dengan ketentuan endorsement dibuat untuk/atas nama shipper
+        Apabila LC mensyaratkan consignee barang ke "to order of (nama entitas)" maka tidak berarti barang langsung consigned ke entitas yang disebutkan namanya tersebut
+    citation: "ISBP 745 E12, E13"
+    source_row: {sheet: Rules, row: 47}
+    disusun_manual: true
+  - id: BL-NOTIFY-PARTY
+    # Rules!50 (lanjutan baris 51)
+    item: "Notify Parties"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: notify_party
+    rule_text:
+      tidak_disebut: |-
+        Apabila LC tidak menetapkan rincian dari notify party, maka BL dapat menjunjukkan rincian notify party apapun dan dengan cara apapun
+        Apabila LC tidak menetapkan rincian notify party, tapi rincian applicant muncul sebagai notify party pada BL maka rincian tersebut tidak boleh bertentangan dengan yang tercantum dalam LC
+      disebut: "Apabila LC menetapkan rincian satu atau lebih notify party, maka BL juga menunjukkan rincian dari satu atau lebih notify party"
+    disebut_khusus_patterns: [notify_party]
+    citation: "ISBP 745 E14"
+    source_row: {sheet: Rules, row: 50}
+    disusun_manual: true
+  - id: BL-CONSIGNEE-NOTIFY-APPLICANT-BANK
+    # Rules!52 (lanjutan baris 53)
+    # catatan: kolom "Not specifically mentioned" kosong; teks disusun manual
+    item: "Consignee/Notify Parties"
+    source_tags: ["50", "46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika LC mensyaratkan consigned to / to the order of issuing bank atau applicant, atau notify applicant/issuing bank."
+    check_type: consignee
+    rule_text:
+      tidak_disebut: "Tidak ada syarat khusus jika LC tidak mensyaratkan consignee atau notify party berupa issuing bank atau applicant."
+      disebut: |-
+        Apabila LC menyaratkan consignee barang ke "consigned to" atau "to the order of issuing bank/applicant" atau notify "applicant" atau "issuing bank", maka BL harus mencantumkan nama issuing bank atau applicant tanpa perlu mencantumkan alamat dan rincian kontak seperti di LC
+        Apabila alamat dan rincian kontak applicant ditampilkan dalam rincian consignee atau notify party, tidak boleh bertentangan dengan data pada LC
+    disebut_khusus_patterns: [consignee_notify_applicant_bank]
+    citation: "UCP 600 art. 14(j); ISBP 745 E15, E16"
+    source_row: {sheet: Rules, row: 52}
+    disusun_manual: true
+  - id: BL-TRANSHIPMENT-PARTIAL-SHIPMENT
+    # Rules!54 (lanjutan baris 55, 56, 57, 58, 59, 60)
+    # catatan: source_tags disusun manual: 43P (Partial Shipments) ditambahkan karena aturan kolom "Specifically mentioned" bergantung pada izin partial shipment
+    item: "Transhipment, partial shipment"
+    source_tags: ["43P", "43T"]
+    mandatory: true
+    condition: "Kasus disebut/tidak disebut ditentukan oleh nilai 43P (partial shipment dilarang/diizinkan)."
+    check_type: transhipment_partial
+    rule_text:
+      tidak_disebut: |-
+        Apabila tidak terdapat indikasi unloading dan reloading antara dua pelabuhan/port maka bukan termasuk transhipment
+        Shipment melalui lebih dari 1 vessel/kapal termasuk partial shipment, meskipun masing-masing kapal berangkat pada hari yg sama untuk tujuan yang sama
+        BL boleh mengindikasikan barang akan atau mungkin dialihkapalkan/transhipped selama dicover oleh 1 BL yang sama
+        BL yang mengindikasikan akan atau mungkin terjadi transhipment dapat diterima meskipun LC melarang, selama barang dimuat dalam container, trailer, atau LASH barge sebagaimana dibuktikan oleh BL
+      disebut: |-
+        Apabila partial shipment dilarang dalam LC dan lebih dari 1 set BL asli dipresentasikan yg mencakup pengiriman dari 1 atau lebih port of loading (secara spesifik diperbolehkan/dalam wilayah geografis/beberapa pelabuhan yang disebutkan dalam LC), maka masing-masing set harus menunjukkan pengiriman tersebut mencakup pengiriman dengan kapal yang sama, perjalanan yang sama, dan ditujukan ke port of dischare yang sama. Namun apabila tanggal pengiriman berbeda, maka tanggal terakhir akan digunakan untuk perhitungan setiap periode presentasi dan harus jatuh pada atau sebelum latest date of shipment LC
+        Apabila partial shipment diperbolehkan dalam LC dan lebih dari 1 set BL asli dipresentasikan dalam 1 presentasi tunggal dengan 1 covering schedule/surat pengantar yang sama, dan memuat tanggal pengiriman yang berbeda, pada kapal yang berbeda, untuk perjalanan pengiriman yang berbeda, maka tanggal paling awal digunakan untuk perhitungan setiap periode presentasi dan masing-masing tanggal harus jatuh pada atau sebelum latest date of shipment LC
+    citation: "UCP 600 art. 20(b), 20(c), 31(b); ISBP 745 E17-E19"
+    source_row: {sheet: Rules, row: 54}
+    disusun_manual: true
+  - id: BL-CLEAN
+    # Rules!61 (lanjutan baris 62)
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Clean bill of lading"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: clean
+    rule_text:
+      tidak_disebut: |-
+        Tidak boleh mencantumkan klausul yang menyatakan kondisi cacat barang atau kemasan seperti:
+        - klausul "packaging is not sufficient for the sea journey"
+        - klausul "packaging may not be sufficient for the sea journey"
+        kata "clean" tidak harus dicantumkan dalam BL meskipun LC mensyaratkan BL diberi tanda "clean on board" atau "clean"
+        penghapusan kata "clean" pada BL tidak secara tegas menyatakan kondisi cacat barang atau kemasan
+      disebut: |-
+        Tidak boleh mencantumkan klausul yang menyatakan kondisi cacat barang atau kemasan seperti:
+        - klausul "packaging is not sufficient for the sea journey"
+        - klausul "packaging may not be sufficient for the sea journey"
+        kata "clean" tidak harus dicantumkan dalam BL meskipun LC mensyaratkan BL diberi tanda "clean on board" atau "clean"
+        penghapusan kata "clean" pada BL tidak secara tegas menyatakan kondisi cacat barang atau kemasan
+    citation: "UCP 600 art. 27; ISBP 745 E20, E21"
+    source_row: {sheet: Rules, row: 61}
+    disusun_manual: true
+  - id: BL-GOODS-DESCRIPTION
+    # Rules!63
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Goods description"
+    source_tags: ["45A"]
+    mandatory: true
+    check_type: deskripsi_barang
+    rule_text:
+      tidak_disebut: "Deskripsi barang pada BL boleh dalam istilah yang umum namun tidak bertentangan dengan deskripsi barang dalam LC"
+      disebut: "Deskripsi barang pada BL boleh dalam istilah yang umum namun tidak bertentangan dengan deskripsi barang dalam LC"
+    citation: "UCP 600 art. 14(e); ISBP 745 E22"
+    source_row: {sheet: Rules, row: 63}
+    disusun_manual: true
+  - id: BL-DELIVERY-AGENT
+    # Rules!64
+    # catatan: kolom "Not specifically mentioned" kosong; teks disusun manual
+    item: "Delivery agent di port of discharge"
+    source_tags: ["44F", "46A", "47A"]
+    mandatory: false
+    condition: "Berlaku jika LC mensyaratkan B/L menunjukkan delivery agent."
+    check_type: delivery_agent
+    rule_text:
+      tidak_disebut: "Tidak ada syarat delivery agent jika tidak disebut di LC."
+      disebut: "Apabila LC mensyaratkan BL harus menunjukkan nama, alamat, dan rincian kontak dari delivery agent/semacamnya di/untuk suatu port of discharge, maka alamat tidak harus berlokasi di port of discharge atau dalam negara yang sama dengan port of discharge"
+    disebut_khusus_patterns: [delivery_agent]
+    citation: "ISBP 745 E23"
+    source_row: {sheet: Rules, row: 64}
+    disusun_manual: true
+  - id: BL-CORRECTIONS
+    # Rules!65 (lanjutan baris 66)
+    # catatan: source_tags disusun manual: kolom "Field in LC" kosong; aturan koreksi tidak bergantung pada field LC
+    # catatan: kolom "Specifically mentioned" kosong/"-"; teks disalin dari kolom "Not specifically mentioned"
+    item: "Koreksi"
+    source_tags: []
+    mandatory: true
+    check_type: koreksi
+    rule_text:
+      tidak_disebut: |-
+        Koreksi data pada BL harus diotentikasi oleh carrier/master (captain)/agen dari carrier/agen dari master. Agen dapat berbeda dari agen yang menerbitkan/menandatangani BL, asal diidentifikasikan sebagai agen dari carrier/master (captain) tersebut
+        Non negotiable copies of BL tidak perlu otentikasi apabila terdapat koreksi pada aslinya
+      disebut: |-
+        Koreksi data pada BL harus diotentikasi oleh carrier/master (captain)/agen dari carrier/agen dari master. Agen dapat berbeda dari agen yang menerbitkan/menandatangani BL, asal diidentifikasikan sebagai agen dari carrier/master (captain) tersebut
+        Non negotiable copies of BL tidak perlu otentikasi apabila terdapat koreksi pada aslinya
+    citation: "ISBP 745 E24, E25"
+    source_row: {sheet: Rules, row: 65}
+    disusun_manual: true
+  - id: BL-FREIGHT
+    # Rules!67 (lanjutan baris 68, 69)
+    item: "Freight"
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: freight
+    rule_text:
+      tidak_disebut: "Pernyataan terkait freight tidak harus sama dengan yang tercantum dalam LC, namun tidak boleh bertentangan dengan data yang terdapat dalam dokumen lain yang terkait maupun LC"
+      disebut: |-
+        Apabila LC menyatakan bahwa biaya tambahan untuk pengakutan tidak diterima, maka BL harus mengindikasikan bahwa tidak ada biaya tambahan untuk pengakutan yang telah dikeluarkan atau akan dikeluarkan
+        Indikasi biaya dapat ditunjukkan dengan istilah antara lain "Free In (FI)", "Free Out (FO)", "Free In and Out (FIO)", "Free In and Out Stowed (FIOS)"
+        Biaya keterlambatan pembongkaran barang (biaya demurrage) atau biaya keterlambatan pengembalian peti kemas (biaya  detention)
+    disebut_khusus_patterns: [biaya_tambahan_freight]
+    citation: "UCP 600 art. 26(c); ISBP 745 E26, E27"
+    source_row: {sheet: Rules, row: 67}
+    disusun_manual: true
+  - id: BL-RELEASE-OF-GOODS
+    # Rules!70
+    # catatan: nama item disusun manual (kolom Item kosong di baris ini)
+    # catatan: source_tags disusun manual: baris 70 dipisah dari blok "Freight"; aturan tidak bergantung pada field LC
+    # catatan: kolom "Specifically mentioned" kosong; teks disalin dari kolom "Not specifically mentioned"
+    item: "Pelepasan barang dengan lebih dari satu B/L"
+    source_tags: []
+    mandatory: true
+    check_type: pelepasan_barang
+    rule_text:
+      tidak_disebut: "Suatu BL tidak boleh menyatakan bahwa pelepasan barang dapat dilakukan pada saat penyerahan satu atau lebih BL lainnya kecuali seluruh BL yang direferensikan dipresentasikan secara bersamaan untuk LC yang sama"
+      disebut: "Suatu BL tidak boleh menyatakan bahwa pelepasan barang dapat dilakukan pada saat penyerahan satu atau lebih BL lainnya kecuali seluruh BL yang direferensikan dipresentasikan secara bersamaan untuk LC yang sama"
+    citation: "ISBP 745 E28"
+    source_row: {sheet: Rules, row: 70}
+    disusun_manual: true

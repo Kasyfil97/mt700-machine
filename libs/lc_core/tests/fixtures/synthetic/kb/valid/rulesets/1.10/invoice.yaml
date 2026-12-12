@@ -1,0 +1,10 @@
+document_type: INVOICE
+items:
+  - id: INV-OLD
+    item: Title
+    mandatory: true
+    check_type: judul_dokumen
+    rule_text:
+      tidak_disebut: Aturan lama.
+      disebut: Aturan lama.
+    disusun_manual: true

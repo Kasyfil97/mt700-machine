@@ -1,0 +1,15 @@
+# Rule set awal Invoice, B/L, dan CoO dari spreadsheet Mapping Rules BRI.
+#
+# Tanpa batas bawah tanggal (valid_from tidak diisi): semua LC yang sudah beredar, termasuk
+# sampel dengan 31C 2026-07-20 s.d. 2026-09-17, terbit sebelum rule set ini dibuat dan
+# tetap harus memakai rule set ini.
+#
+# Status draft: sitasi pasal dan sebagian tag disusun manual (disusun_manual: true) dan
+# wajib direview trade ops. Isi approver dan ubah status ke approved setelah review.
+version: "2026.1"
+status: draft
+approver: null
+applicable_rules:
+  - UCP LATEST VERSION
+  - UCPURR LATEST VERSION
+description: Rule set awal Invoice, Bill of Lading, dan Certificate of Origin (draf, belum direview trade ops).

@@ -1,0 +1,175 @@
+# Pola kata kunci. Isi tepat satu dari `phrase` (literal) atau `regex` (sintaks Python `re`).
+# Pencocokan selalu tidak peka huruf besar/kecil, pada teks yang sudah dinormalisasi
+# (normalization.yaml). Pakai tanda kutip tunggal untuk regex supaya backslash tidak di-escape.
+#
+# Sumber pola: teks 46A/47A dan field lain di kesepuluh sampel Copy SWIFT Incoming
+# (nomor sampel dicatat di description). Pola tanpa nomor sampel adalah draf yang belum
+# terlihat di sampel.
+
+# Nilai field LC yang memindahkan isinya ke 47A (origin R15, AE7). Klausul 47A yang
+# terkait ditautkan lewat pola rujukan_tag di bawah.
+rujukan_47a:
+  - id: see_47a
+    regex: '\bSEE\s+(?:FIELD\s+)?F?47A\b'
+    description: '"ADD SEE 47A" (sampel 01, 04), "ADDRESS SEE FIELD 47A" (sampel 03).'
+  - id: refer_to_47a
+    regex: '\bREFER(?:RED)?\s+TO\s+(?:FIELD\s+)?F?47A\b'
+    description: '"REFER TO F47A" (sampel 08).'
+  - id: as_per_47a
+    regex: '\b(?:AS\s+PER|DETAILS?\s+IN|MENTIONED\s+IN|STATED\s+IN)\s+(?:FIELD\s+)?F?47A\b'
+    description: Draf, belum terlihat di sampel.
+
+# Klausul 47A yang melanjutkan, merujuk, atau menimpa tag lain (origin R15). Tag diambil
+# dari grup regex bernama `tag`, atau dari field `tag` untuk pola tanpa nomor field.
+rujukan_tag:
+  - id: continuation_of_field
+    regex: '\bCONTINUATION\s+OF\s+(?:FIELD\s*|F)(?P<tag>\d{2}[A-Z]?)\b'
+    description: '"CONTINUATION OF FIELD 50, APPLICANT''S ADDRESS" (sampel 07).'
+  - id: field_continued
+    regex: '\b(?:FIELD\s*|F)(?P<tag>\d{2}[A-Z]?)\s+CONTINUED\b'
+    description: '"FIELD 59 CONTINUED" (sampel 06).'
+  - id: notwithstanding_field
+    regex: '\bNOTWITHSTANDING\s+(?:FIELD\s*|F)(?P<tag>\d{2}[A-Z]?)\b'
+    description: '"NOTWITHSTANDING FIELD 48 PERIOD FOR PRESENTATION" (sampel 05). Bukan "NOTWITHSTANDING ANY ...".'
+  - id: in_lieu_of_field
+    regex: '\b(?:IN\s+LIEU\s+OF|INSTEAD\s+OF|REPLACING|OVERRIDING|AMENDING)\s+(?:FIELD\s*|F)(?P<tag>\d{2}[A-Z]?)\b'
+    description: Draf, belum terlihat di sampel.
+  - id: alamat_beneficiary
+    regex: '\bBENEFICIARY''?S?\s+ADDRESS\b'
+    tag: "59"
+    description: '"BENEFICIARY''S ADDRESS:" / "BENEFICIARYS ADDRESS:" (sampel 01, 03, 04, 08), pasangan "ADD SEE 47A" di field 59.'
+  - id: alamat_applicant
+    regex: '\bAPPLICANT''?S?\s+ADDRESS\b'
+    tag: "50"
+    description: '"APPLICANT''S ADDRESS:" (sampel 03, 04, 07), pasangan "ADD SEE 47A" di field 50.'
+  - id: toleransi_more_or_less
+    regex: '\bMORE\s+OR\s+(?:\d+(?:[.,]\d+)?\s*(?:PCT|PERCENT|%)\s+)?LESS\b'
+    tag: 39A
+    description: >-
+      "2PCT MORE OR 2PCT LESS IN QUANTITY AND AMOUNT" (sampel 02), "2.00% MORE OR LESS" (sampel 06),
+      "MORE OR LESS 10PCT ON QUANTITY" (sampel 07), "5PCT MORE OR LESS" (sampel 09),
+      "2 PERCENT MORE OR LESS" (sampel 10).
+  - id: toleransi_plus_minus
+    regex: '\+\s*/\s*-|\bPLUS\s*(?:/|OR)\s*MINUS\b|\bTOLERANCE\b'
+    tag: 39A
+    description: '"10% +/- TOLERANCE IN AMOUNT AND QUANTITY" (sampel 05), "WITHIN THE TOLERANCE ALLOWED" (sampel 07).'
+
+# Klausul 47A yang menyebut satu jenis dokumen (origin R22). Klausul yang menyebut lebih
+# dari satu jenis dokumen berlaku untuk masing-masing.
+dokumen:
+  - id: dok_invoice
+    regex: '\bINVOICES?\b'
+    document_type: INVOICE
+    description: '"SIGNED COMMERCIAL INVOICE MUST INDICATE L/C NUMBER" (sampel 07), "THIRD PARTY DOCUMENTS ACCEPTABLE EXCEPT INVOICE" (sampel 06).'
+  - id: dok_bill_of_lading
+    regex: '\bB/LS?\b|\bBILLS?\s+OF\s+LADING\b'
+    document_type: BILL_OF_LADING
+    description: '"SHORT FORM/BLANK BACK B/L IS NOT ACCEPTABLE", "FORWARDER''S B/L IS NOT ACCEPTABLE" (sampel 01, 04, 09).'
+  - id: dok_transport_document
+    regex: '\bTRANSPORT\s+DOCUMENTS?\b'
+    document_type: BILL_OF_LADING
+    description: '"FREIGHT FORWARDER TRANSPORT DOCUMENT NOT ACCEPTABLE" (sampel 06); B/L satu-satunya dokumen transport yang didukung.'
+  - id: dok_certificate_of_origin
+    regex: '\bCERTIFICATES?\s+OF\s+ORIGIN\b|\bE-?COO\b'
+    document_type: CERTIFICATE_OF_ORIGIN
+    description: Draf, belum terlihat di 47A sampel.
+
+# Klausul 47A yang berlaku untuk semua dokumen (origin R22, AE13).
+semua_dokumen:
+  - id: all_documents
+    regex: '\bALL\s+(?:THE\s+)?(?:DRAFTS\s+AND\s+)?(?:REQUIRED\s+)?DOCUMENTS?\b'
+    description: '"ALL DOCUMENTS MUST BE ISSUED IN ENGLISH" (sampel 02, 03, 05, 06, 07, 08, 09), "ALL DRAFTS AND DOCUMENTS" (sampel 10).'
+  - id: documents_issued
+    phrase: DOCUMENTS ISSUED
+    description: '"DOCUMENTS ISSUED EARLIER THAN L/C ISSUING DATE ARE NOT ACCEPTABLE" (sampel 01, 04), "DOCUMENTS ISSUED BEFORE ..." (sampel 05).'
+  - id: documents_dated
+    regex: '\bDOCUMENTS?\s+DATED\b'
+    description: '"DOCUMENTS DATED PRIOR TO LC DATE IS ACCEPTABLE" (sampel 10).'
+  - id: third_party_documents
+    regex: '\bTHIRD\s+PARTY\s+DOCUMENTS?\b'
+    description: '"THIRD PARTY DOCUMENTS ACCEPTABLE" (sampel 02, 06, 07, 08).'
+  - id: spelling_typing_errors
+    regex: '\b(?:MIS)?SPELLING\b|\bTYP(?:ING|O(?:GRAPHICAL)?)\s*ERRORS?\b'
+    description: '"MISSPELLING AND/OR TYPING ERRORS ..." (sampel 03, 05, 06, 07, 08, 10).'
+
+# Pola kasus "disebut khusus di LC" (origin R26), dirujuk lewat disebut_khusus_patterns di
+# rule set. Dicocokkan ke klausul 46A instance dokumen dan semua klausul 47A yang berlaku
+# untuknya (termasuk klausul semua dokumen). Untuk item yang source_tags-nya memuat 45A
+# (harga satuan, trade term, potongan, toleransi), klausul 45A kandidat ikut dipindai
+# (deviasi dari R26, lihat lc_service/requirements/builder.py).
+disebut_khusus:
+  - id: manually_signed
+    phrase: MANUALLY SIGNED
+    description: '"MANUALLY SIGNED COMMERCIAL INVOICE" (sampel 01, 03, 04).'
+  - id: signed
+    regex: '\bSIGNED\b'
+    description: '"SIGNED COMMERCIAL INVOICE" (sampel 02, 07, 09, 10), "SIGNED AND STAMPED" (sampel 08), "DATED AND SIGNED" (sampel 08 47A).'
+  - id: dated
+    regex: '\bDATED\b(?!\s+(?:PRIOR|EARLIER|BEFORE|LATER|AFTER)\b)|\bWITH\s+DATE\b'
+    description: >-
+      "ISSUED IN ENGLISH, DATED, TITLED AS L/C REQUIRED" (sampel 07), "DATED AND SIGNED" (sampel 08),
+      "WITH DATE, STAMP AND DULY SIGNED" (sampel 10). Tidak cocok untuk "DOCUMENTS DATED PRIOR TO ...".
+  - id: nomor_lc
+    regex: '\b(?:L/C|LC|CREDIT)\s*(?:NO\b|NO\.|NUMBER\b)'
+    description: '"INDICATING THIS L/C NO." (sampel 01, 03, 04), "L/C NUMBER" (sampel 07, 08), "LC NUMBER" (sampel 05).'
+  - id: nomor_kontrak
+    regex: '\bCONTRACT\s*(?:NO\b|NO\.|NUMBER\b)'
+    description: '"CONTRACT NO." (sampel 01, 03, 04), "CONTRACT NUMBER AND DATE" (sampel 07, 08).'
+  - id: harga_satuan
+    regex: '\bUNIT\s+PRICES?\b'
+    description: '"DETAILED CALCULATION OF THE BASE UNIT PRICE" (sampel 07).'
+  - id: potongan
+    regex: '\bDISCOUNTS?\b|\bDEDUCTIONS?\b'
+    description: Draf. Sengaja tidak mencocokkan "WILL BE DEDUCTED" (biaya discrepancy di 47A).
+  - id: trade_term
+    regex: '\b(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|C&F|CNF)\b|\bINCOTERMS?\b|\bTRADE\s+TERMS?\b'
+    description: Draf. Trade term umumnya ada di 45A; item yang source_tags-nya memuat 45A ikut memindai klausul 45A.
+  - id: toleransi_disebut
+    regex: '\bMORE\s+OR\s+(?:\d+(?:[.,]\d+)?\s*(?:PCT|PERCENT|%)\s+)?LESS\b|\+\s*/\s*-|\bPLUS\s*(?:/|OR)\s*MINUS\b|\bTOLERANCE\b'
+    description: Sama dengan pola toleransi di rujukan_tag (sampel 02, 05, 06, 07, 09, 10).
+  - id: forwarder_bl_diterima
+    regex: '\b(?:FREIGHT\s+)?FORWARDER''?S?\s+(?:B/LS?|BILLS?\s+OF\s+LADING|TRANSPORT\s+DOCUMENTS?)\s+(?:IS\s+|ARE\s+)?ACCEPTABLE\b|\bHOUSE\s+(?:B/LS?|BILLS?\s+OF\s+LADING)\s+(?:IS\s+|ARE\s+)?ACCEPTABLE\b'
+    description: Draf (ISBP 745 E3(b)). Tidak cocok untuk "FORWARDER'S B/L IS NOT ACCEPTABLE" (sampel 01, 04, 09).
+  - id: notify_party
+    regex: '\bNOTIFY(?:ING)?\b'
+    description: '"NOTIFYING APPLICANT" (sampel 01, 03, 04), "NOTIFY APPLICANT" (sampel 02), "NOTIFY ACCOUNTEE" (sampel 09).'
+  - id: consignee_notify_applicant_bank
+    regex: '\b(?:CONSIGNED\s+TO|TO\s+(?:THE\s+)?ORDER\s+OF|NOTIFY(?:ING)?)\s+(?:THE\s+)?(?:ISSUING\s+BANK|APPLICANT|ACCOUNTEE)\b'
+    description: '"NOTIFYING APPLICANT" (sampel 01, 03, 04), "NOTIFY THE APPLICANT" (sampel 07).'
+  - id: delivery_agent
+    regex: '\bDELIVERY\s+AGENTS?\b'
+    description: Draf (ISBP 745 E23).
+  - id: biaya_tambahan_freight
+    regex: '\b(?:COSTS?|CHARGES?)\s+ADDITIONAL\s+TO\s+(?:THE\s+)?FREIGHT\b|\bADDITIONAL\s+(?:FREIGHT\s+)?(?:COSTS?|CHARGES?)\b'
+    description: Draf (ISBP 745 E27).
+  - id: form_coo_spesifik
+    regex: '\bGSP\b|\bFORM\s*-?\s*(?:A|AANZ|AHK|AI|AJ|AK|B|D|E|IJEPA|RCEP)\b'
+    description: '"FORM E" (sampel 03), "FORM D" (sampel 07), "FORM AK" (sampel 09), "FORM-E" (sampel 10).'
+  - id: penerbit_disebut
+    regex: '\bISSUED\s+BY\b|\bBY\s+(?:THE\s+)?(?:AN?\s+)?(?:GOVERNMENT|CHAMBER|COMPETENT|RELEVANT|RELATIVE|INDEPENDENT)\b'
+    description: '"ISSUED BY RELATIVE AUTHORITIES" (sampel 01, 04), "BY GOVERNMENT AUTHORITY OR CHAMBER OF COMMERCE" (sampel 10).'
+  - id: consignee_disebut
+    regex: '\bCONSIGNEE\b'
+    description: Draf (ISBP 745 L5).
+  - id: consignor_disebut
+    regex: '\bCONSIGNOR\b|\bEXPORTER\b'
+    description: Draf (ISBP 745 L6).
+  - id: nomor_invoice_disebut
+    regex: '\bINVOICE\s*(?:NO\b|NO\.|NUMBER\b)'
+    description: Draf (ISBP 745 L8).
+  - id: tanggal_invoice_disebut
+    regex: '\bINVOICE\s+DATE\b|\bDATE\s+OF\s+(?:THE\s+)?INVOICE\b|\bINVOICE\s*(?:NO\.?|NUMBER)\s*(?:AND\s+)?DATE\b'
+    description: Draf (ISBP 745 L8).
+  - id: rute_disebut
+    regex: '\bROUT(?:E|ING)\b|\bVIA\b'
+    description: Draf (ISBP 745 L8).
+
+# Frasa yang mengarahkan klausul ke jenis dokumen tidak didukung (origin R21, AE5).
+tidak_didukung:
+  - id: charter_party
+    regex: '\bCHARTER\s*PARTY\b'
+    document_type: BL_CHARTER_PARTY
+    description: >-
+      "FREIGHT PAYABLE AS PER CHARTER PARTY" (sampel 06, 07, 08), "CHARTER PARTY BILLS OF LADING"
+      (sampel 07, 08), 47A "TANKER/CHARTER PARTY B/L ACCEPTABLE" (sampel 06), "CHARTER PARTY OR
+      TANKER BILL OF LADING ACCEPTABLE" (sampel 10).

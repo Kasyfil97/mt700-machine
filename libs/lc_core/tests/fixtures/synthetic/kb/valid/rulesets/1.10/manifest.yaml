@@ -1,0 +1,5 @@
+# Versi sengaja tidak dikutip: harus tetap terbaca sebagai string "1.10".
+version: 1.10
+status: retired
+valid_to: 2020-12-31
+applicable_rules: [UCP LATEST VERSION]

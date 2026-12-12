@@ -1,0 +1,8 @@
+document_type: BL_CHARTER_PARTY
+items:
+  - id: CP-1
+    item: Title
+    mandatory: true
+    check_type: judul_dokumen
+    rule_text: {tidak_disebut: x, disebut: y}
+    disusun_manual: true

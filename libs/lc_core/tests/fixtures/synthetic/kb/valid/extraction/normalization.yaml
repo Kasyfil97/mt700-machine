@@ -1,0 +1,5 @@
+collapse_whitespace: true
+uppercase: true
+replacements:
+  - {from: "B / L", to: "B/L"}
+decimal_separator: ","

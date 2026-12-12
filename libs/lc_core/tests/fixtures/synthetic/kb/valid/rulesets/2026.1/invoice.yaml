@@ -1,0 +1,35 @@
+document_type: INVOICE
+items:
+  - id: INV-TITLE
+    item: Title
+    source_tags: ["46A", "47A"]
+    mandatory: true
+    check_type: judul_dokumen
+    rule_text:
+      tidak_disebut: Judul dokumen Invoice atau Commercial Invoice.
+      disebut: Sesuai dengan judul yang disebut di LC.
+    reject_condition: Judul Provisional Invoice atau Pro-forma Invoice.
+    citation: ISBP 745 C1
+    source_row: {sheet: Rules, row: 2}
+  - id: INV-SIGNATURE
+    item: Signature
+    source_tags: ["46A"]
+    mandatory: false
+    condition: Hanya jika LC mensyaratkan tanda tangan.
+    check_type: tanda_tangan
+    rule_text:
+      tidak_disebut: Tidak perlu ditandatangani.
+      disebut: Wajib ditandatangani sesuai cara yang disebut di LC.
+    disebut_khusus_patterns: [manually_signed]
+    citation: UCP 600 art. 18(a)(iv)
+    source_row: {sheet: Rules, row: 9}
+  - id: INV-DATE
+    item: Date
+    source_tags: []
+    mandatory: false
+    check_type: tanggal
+    rule_text:
+      tidak_disebut: Tanggal boleh tidak dicantumkan.
+      disebut: Wajib bertanggal.
+    disebut_khusus_patterns: [dated]
+    disusun_manual: true

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lc_core"
+version = "0.2.0"
+description = "Parser SWIFT MT700/MT707, effective LC, dan requirement builder per dokumen"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2",
+  "pdfplumber>=0.11.11",
+  "pdfminer.six>=20260107",
+  "pypdf>=6.21.2",
+  "ruamel.yaml",
+  "boto3",
+  "requests",
+  "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "openpyxl"]
+
+[tool.setuptools.packages.find]
+include = ["lc_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

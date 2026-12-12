@@ -1,0 +1,43 @@
+# Master data untuk normalisasi saat validasi (versi dicatat di kb.master_data_version).
+# Ubah file ini lalu seed dengan nomor versi baru (atau upload lewat halaman Admin).
+version: "2026.12.1"
+description: Master data awal (alias pelabuhan, bentuk badan usaha, satuan, sinonim judul dokumen)
+
+data:
+  # Nama kanonik pelabuhan -> alias yang dianggap sama. Kunci "negara" dipakai untuk mencocokkan
+  # syarat generik LC seperti "ANY INDONESIAN PORT".
+  port_alias:
+    TANJUNG EMAS SEMARANG: {country: ID, aliases: ["TANJUNG EMAS", "TG EMAS", "TG. EMAS", "SEMARANG", "IDSRG"]}
+    TANJUNG PRIOK JAKARTA: {country: ID, aliases: ["TANJUNG PRIOK", "TG PRIOK", "TG. PRIOK", "JAKARTA", "IDTPP", "IDJKT"]}
+    TANJUNG PERAK SURABAYA: {country: ID, aliases: ["TANJUNG PERAK", "TG PERAK", "TG. PERAK", "SURABAYA", "IDSUB"]}
+    BELAWAN: {country: ID, aliases: ["BELAWAN", "MEDAN", "IDBLW"]}
+    PANJANG: {country: ID, aliases: ["PANJANG", "LAMPUNG", "IDPNJ"]}
+    SHANGHAI: {country: CN, aliases: ["SHANGHAI", "SHANGHAI PORT", "CNSHA"]}
+    NINGBO: {country: CN, aliases: ["NINGBO", "CNNGB"]}
+    QINGDAO: {country: CN, aliases: ["QINGDAO", "CNTAO"]}
+    TIANJIN: {country: CN, aliases: ["TIANJIN", "XINGANG", "CNTSN", "CNTXG"]}
+    BUSAN: {country: KR, aliases: ["BUSAN", "PUSAN", "KRPUS"]}
+  country_alias:
+    ID: {aliases: ["INDONESIA", "INDONESIAN", "REPUBLIC OF INDONESIA"]}
+    CN: {aliases: ["CHINA", "CHINESE", "P.R. CHINA", "PR CHINA", "PEOPLE'S REPUBLIC OF CHINA"]}
+    KR: {aliases: ["KOREA", "SOUTH KOREA", "REPUBLIC OF KOREA"]}
+  # Bentuk badan usaha: varian -> bentuk kanonik (dibuang saat membandingkan nama pihak).
+  company_suffix:
+    PT: {variants: ["PT", "PT.", "P.T.", "PERSEROAN TERBATAS"]}
+    CV: {variants: ["CV", "CV."]}
+    CO LTD: {variants: ["CO.,LTD", "CO., LTD", "CO.,LTD.", "CO. LTD", "CO LTD", "COMPANY LIMITED", "CO.,LIMITED"]}
+    LTD: {variants: ["LTD", "LTD.", "LIMITED"]}
+    INC: {variants: ["INC", "INC.", "INCORPORATED"]}
+    LLC: {variants: ["LLC", "L.L.C."]}
+    TBK: {variants: ["TBK", "TBK."]}
+  # Satuan -> satuan dasar dan faktor konversi.
+  unit:
+    MT: {base: KG, factor: 1000, aliases: ["MT", "MTS", "METRIC TON", "METRIC TONS", "TON", "TONS"]}
+    KG: {base: KG, factor: 1, aliases: ["KG", "KGS", "KILOGRAM", "KILOGRAMS"]}
+    M3: {base: M3, factor: 1, aliases: ["M3", "CBM", "CUBIC METER", "CUBIC METERS", "M³"]}
+    PCS: {base: PCS, factor: 1, aliases: ["PCS", "PIECES", "PC", "SHEETS", "SHEET"]}
+  # Sinonim judul dokumen (tambahan atas sinonim 46A di extraction KB).
+  doc_title_synonym:
+    INVOICE: {titles: ["COMMERCIAL INVOICE", "INVOICE", "FINAL INVOICE", "TAX INVOICE", "CUSTOMS INVOICE"]}
+    BILL_OF_LADING: {titles: ["BILL OF LADING", "B/L", "OCEAN BILL OF LADING", "MARINE BILL OF LADING", "COMBINED TRANSPORT BILL OF LADING", "MULTIMODAL TRANSPORT BILL OF LADING"]}
+    CERTIFICATE_OF_ORIGIN: {titles: ["CERTIFICATE OF ORIGIN", "CERT OF ORIGIN", "FORM E", "FORM D", "SURAT KETERANGAN ASAL"]}

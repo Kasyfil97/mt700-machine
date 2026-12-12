@@ -1,0 +1,4 @@
+version: "2026.1"
+status: draft
+valid_from: 01-01-2026
+applicable_rules: [UCP LATEST VERSION]

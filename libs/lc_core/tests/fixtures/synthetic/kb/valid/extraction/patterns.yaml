@@ -1,0 +1,27 @@
+rujukan_47a:
+  - id: add_see_47a
+    regex: 'SEE\s+(F)?47A'
+rujukan_tag:
+  - id: notwithstanding_field
+    regex: 'NOTWITHSTANDING\s+FIELD\s+(?P<tag>\d{2}[A-Z]?)'
+  - id: continuation_45a
+    phrase: CONTINUATION OF FIELD 45A
+    tag: 45A
+dokumen:
+  - id: dok_invoice
+    regex: '\bINVOICE\b'
+    document_type: INVOICE
+semua_dokumen:
+  - id: all_documents
+    phrase: ALL DOCUMENTS
+  - id: documents_issued
+    phrase: DOCUMENTS ISSUED
+disebut_khusus:
+  - id: manually_signed
+    phrase: MANUALLY SIGNED
+  - id: dated
+    regex: '\bDATED\b'
+tidak_didukung:
+  - id: charter_party
+    phrase: CHARTER PARTY
+    document_type: BL_CHARTER_PARTY

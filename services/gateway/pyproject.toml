@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gateway"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["tm_common", "fastapi>=0.115", "uvicorn[standard]>=0.30", "python-multipart>=0.0.9"]
+
+[tool.setuptools.packages.find]
+include = ["gateway*"]

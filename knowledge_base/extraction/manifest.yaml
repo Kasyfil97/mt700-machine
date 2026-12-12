@@ -1,0 +1,4 @@
+# Knowledge ekstraksi selalu memakai versi aktif terbaru, juga untuk LC lama (origin R17).
+# Naikkan versi setiap kali sinonim, pola, normalisasi, atau prompt berubah.
+version: "2026.12.2"
+description: Knowledge ekstraksi awal (sinonim judul dari spreadsheet Mapping Rules, pola dari teks sampel 46A/47A).
